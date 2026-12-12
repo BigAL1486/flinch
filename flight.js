@@ -86,9 +86,11 @@ function resetDemo(){
  demo=new Race(11119,0,null,0);demo.z=111;demo.time=.9;demo.x=.4;demo.target=0;menuTime=0;
 }
 const {chapters,stages,make,stars,goal,fleet,lane,laneX,sameLevelGhost}=Rift.Campaign;
-const query=new URLSearchParams(location.search),phone=()=>touch||innerWidth<741;
-const guestIndex=Number(query.get('level'))-1;
+const query=new URLSearchParams(location.search),phone=()=>touch||innerWidth<741||(innerHeight<=490&&innerWidth<=1000);
+const finalInvite=query.has('final')&&!!stages.at(-1)&&stages.at(-1).kind==='rival';
+const guestIndex=finalInvite?stages.length-1:Number(query.get('level'))-1;
 let guest=null;
+if(finalInvite){guest=make(guestIndex).pacer;ghost=guest}
 if(ghost&&stages[guestIndex]&&!ghost.bot){guest=sameLevelGhost(stages[guestIndex],ghost);ghost=guest}
 const progress=stages.map((s,i)=>Math.max(0,Math.min(3,Math.trunc(+pref.medals?.[i])||0)));
 pref.medals=progress;
@@ -102,17 +104,18 @@ function starTotal(){return progress.reduce((a,b)=>a+b,0)}
 if(!fleet[pref.craft]||fleet[pref.craft].at>unlocked())pref.craft=0;
 const starIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.2 7 1-5 5 1.1 7-6.1-3.4-6.1 3.4L7 14.2l-5-5 7-1Z"/></svg>';
 const starRow=n=>'<span aria-label="'+n+' stars" class="medals">'+[1,2,3].map(x=>'<i class="'+(x<=n?'lit':'')+'">'+starIcon+'</i>').join('')+'</span>';
-const instructions=()=>phone()?'Tap or slide to the left, middle or right lane.':'Move your mouse or use A and D.';
+const instructions=()=>phone()?'Tap or slide to the lane with the blue light.':'Move your mouse or use A and D.';
 const shipImage=i=>(i?21+i:'wing')+'.webp';
 const featureName=r=>r.course?.name||worlds[r.sector];
 const courseDist=r=>r.z-(r.mission?.from||0);
 const stepHint=s=>s.kind==='rival'?'Beat '+s.goal+' on points':s.kind==='phase'?'Use Phase '+s.goal+' times':s.kind==='chain'?'Chain '+s.goal+' rings':'Collect '+s.goal+' rings';
 function home(){
  stop();resetDemo();guest=null;ghost=null;
+ if(!pref.motion){demo.craft=pref.craft;renderer.frame(demo,true,true)}
  if(location.search)try{history.replaceState(null,'',location.pathname)}catch{}
  difficulty=pref.diff;
  let s=stages[current()];
- demo.craft=pref.craft;
+ menuTime=.44;demo.craft=pref.craft;
  let intro='<div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div>';
  let title=unlocked()===stages.length?'Replay finale':'Fly level '+pad(s.i+1);
  let upper='<div class="chrome"><div class="row travel"><button data-do="hangar" class="pill garage"><img src="'+shipImage(pref.craft)+'" alt="">Hangar</button>'+btn('records','','pill','records','Records')+'</div><div class="row">'+circ('help','help','How to fly')+circ('sound',pref.sound?'sound':'mute',pref.sound?'Mute':'Enable sound')+circ('settings','settings','Settings')+'</div></div>';
@@ -154,13 +157,13 @@ let earned=null,stageBest=false;
 function launch(i,invite=null){
  if(!stages[i]||i>unlocked()&&!invite){campaign();return}
  stop();type=invite?'invitation':'campaign';practicing=0;
- difficulty=0;race=make(i,invite);race.craft=pref.craft;race.pov=pref.pov;
+ difficulty=0;race=make(i,invite);race.craft=finalInvite&&invite?3:pref.craft;race.pov=pref.pov;
  film=new Rift.Reel(race);earned=null;stageBest=false;
  prepare(false)
 }
 function finishMission(){
  const r=race,s=r.mission,p=unlocked();
- if(s.i<=p){
+ if(s.i<=p&&type!=='invitation'){
    progress[s.i]=Math.max(progress[s.i],stars(r));
    stageBest=r.pts>pref.scores[s.i];
    pref.scores[s.i]=Math.max(pref.scores[s.i],r.pts);
@@ -176,18 +179,18 @@ function finishMission(){
 }
 function missionResults(){
  let r=race,s=r.mission,n=stars(r),[actual,need,target]=goal(r),last=s.i===stages.length-1,invited=type==='invitation',complete=unlocked()===stages.length;
- let headline=invited?(r.pts>r.ghost.score?'Ghost beaten':r.pts===r.ghost.score?'Dead heat':'Ghost wins'):!r.won?'Try again':last&&complete?'All levels clear':n===3?'Perfect flight':'Level clear';
+ let headline=invited?(r.pts>r.ghost.score?(finalInvite?'Nova beaten':'Ghost beaten'):r.pts===r.ghost.score?'Dead heat':finalInvite?'Nova wins':'Ghost wins'):!r.won?'Try again':last&&complete?'All levels clear':n===3?'Perfect flight':'Level clear';
  let note=earned?'<button class="prize" data-do="hangar"><img src="'+shipImage(pref.craft)+'" alt=""><span>'+earned.name+' unlocked · Equipped</span></button>':invited?('Rival scored '+fmt(r.ghost.score)+' · '+(r.won?'Finish reached':'Hull lost')):!r.won?'Keep your nose in the blue rings. Use Phase to break through red walls.':n===3?(complete?'Campaign complete · '+starTotal()+' / '+3*stages.length+' stars':'All three stars earned'):(n===1?target+' for a second star.':'Clear the same goal without damage for three stars.');
  let next=r.won&&s.i+1<stages.length&&s.i+1<=unlocked()&&!invited;
  let action=next?act('go-'+(s.i+1),'Next · Level '+pad(s.i+2)):r.won&&last&&!invited?act('campaign','All levels','flag'):act('again',invited?'Race again':'Retry level','retry');
- const links='<div class="row endlinks">'+btn('film','Replay','flat','play')+(next||r.won&&last?btn('again','Retry','flat','retry'):'')+btn('campaign','Levels')+btn('home','Home')+'</div>';
+ const links='<div class="row endlinks">'+btn('film','Replay','flat','play')+(next||r.won&&last&&!invited?btn('again','Retry','flat','retry'):'')+btn('campaign',invited?'Campaign':'Levels')+btn('home','Home')+'</div>';
  let body=tag('Level '+pad(s.i+1)+' · '+s.course.name)+'<h2>'+headline+'</h2><div class="award">'+starRow(n)+'</div><div class="grid">'+stat('Score',fmt(r.pts))+stat('Rings',r.rings+' / '+s.n)+stat(s.kind==='phase'?'Phase':'Streak',s.kind==='phase'?r.phaseUses:r.best)+'</div><div class="resultnote">'+note+'</div><div class="stack">'+action+act('share','Share my ghost','share','secondary')+links+'</div>';
  sheet('result',body)
 }
 
 function help(){
  sheet('help',tag('Pilot briefing')+'<h1>How to fly</h1><div class="stack">'+[
-  ['wheel',instructions()+' Follow the blue lane light. The highlighted white button is your lane.'],
+  ['wheel',instructions()+(phone()?' Follow the blue lane light. Your current lane is highlighted.':' You can also use the arrow keys.')],
   ['flag','Finish to unlock the next level. Meet its bonus goal for two stars. Do both without damage for three.'], 
   ['ring','Aim the center of the ship through the cyan rings. A string of clean passes multiplies your score.'],
   ['close','Red walls cost one life. A close shave slows time. Cross a world portal to repair one life.'],
@@ -215,9 +218,13 @@ function daily(){
 }
 function duel(){
  resetDemo();menuTime=1;
- const name=ghost.bot?'The bot':'Your rival';
- const bestLine=(guest?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name:modes[ghost.difficulty])+' · '+name+' flew '+fmt(ghost.end-(guest?stages[guestIndex].from:0))+' m.';
- view('duel','<div class="full home duel"><div class="chrome">'+btn('home','Fly solo','pill','play')+btn('campaign','Levels','pill','flag')+'</div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="duel-details"><h1>Beat <span class="aqua">'+fmt(ghost.score)+'</span></h1><div class="brief">'+bestLine+'</div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>'+instructions()+'</div></div><div class="deck">'+act('ghost','Race ghost')+'</div></div></div>')
+ const name=guest?ghost.label:ghost.bot?'The bot':'Your rival';
+ if(guest){
+   demo=make(guestIndex);demo.ghost=null;demo.z+=117;demo.time=.78;demo.craft=finalInvite?3:pref.craft;
+ }
+ if(!pref.motion)renderer.frame(demo,true,true);
+ const bestLine=guest&&finalInvite?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name+' · Final rival':(guest?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name:modes[ghost.difficulty])+' · '+name+' flew '+fmt(ghost.end-(guest?stages[guestIndex].from:0))+' m.';
+ view('duel','<div class="full home duel"><div class="chrome">'+btn('home','Fly solo','pill','play')+btn('campaign','Levels','pill','flag')+'</div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="duel-details"><h1>Beat <span class="aqua">'+fmt(ghost.score)+'</span></h1><div class="brief">'+bestLine+'</div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>'+instructions()+'</div></div><div class="deck">'+act('ghost',guest&&finalInvite?'Race '+name:'Race ghost')+'</div></div></div>')
 }
 function start(which,sector=0,replay=false){
  stop();type=which;practicing=sector;
@@ -229,7 +236,7 @@ function start(which,sector=0,replay=false){
 function prepare(resume){
  let r=race;
  if(!resume)chosen=phone()?0:null;
- let controls='<div class="lanePad" id="lanePad" aria-label="Steering">'+[-1,0,1].map(n=>'<button type="button" data-lane="'+n+'" aria-label="'+['Left','Center','Right'][n+1]+' lane"><svg viewBox="0 0 24 24" aria-hidden="true">'+(n===0?'<path d="M5 15 12 8 19 15"/><path d="M12 9v12"/>':n===-1?'<path d="M14 5 7 12 14 19M7 12h15"/>':'<path d="m10 5 7 7-7 7M17 12H2"/>')+'</svg></button>').join('')+'</div>';
+ let controls='<div class="lanePad" id="lanePad" aria-label="Steering">'+[-1,0,1].map(n=>'<button type="button" data-lane="'+n+'" aria-label="'+['Left','Center','Right'][n+1]+' lane"><svg viewBox="0 0 24 24" aria-hidden="true">'+(n===0?'<path d="M5 15 12 8 19 15"/><path d="M12 9v12"/>':n===-1?'<path d="M14 5 7 12 14 19M7 12h15"/>':'<path d="m10 5 7 7-7 7M17 12H2"/>')+'</svg><small>'+['Left','Center','Right'][n+1]+'</small></button>').join('')+'</div>';
  view('fly','<div class="full cockpit" id="air" aria-label="Flight controls"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+(r.mission?'':splits)+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments">'+controls+'<div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
  intro=resume?.65:r.mission?1.57:1.26;movement=0;headUntil=0;why='';startEmitted=false;previous=performance.now();
  engine();synth.tone(62,427,0,.8,.18,'triangle',.69);synth.tone(390,1100,0,1.17,.25,'wind',.99);paintHUD();
@@ -242,7 +249,7 @@ function paintHUD(){
  if(s&&type!=='invitation'){
   let [val,need,word]=goal(r);
   set('target',s.kind==='rival'?s.goal+' '+fmt(r.pacer.score):(s.kind==='rings'?'Rings':s.kind==='chain'?'Streak':'Phase')+' '+val+' / '+need);
- }else set('target',r.ghost?(r.ghost.bot?'BOT ':'RIVAL ')+fmt(r.ghost.score):km(finish).toUpperCase());
+ }else set('target',r.ghost?(type==='invitation'&&finalInvite?r.ghost.label+' ':r.ghost.bot?'BOT ':'RIVAL ')+fmt(r.ghost.score):km(finish).toUpperCase());
  const padEl=$('lanePad'),g=r.list[r.i],active=chosen??Math.round(r.target/4.9),dir=g?Math.round(g.x/4.9):99;
  if(padEl.dataset.last!==active+':'+dir){
     padEl.dataset.last=active+':'+dir;
@@ -258,10 +265,11 @@ function paintHUD(){
  set('charge',boost?'Phase '+r.warp.toFixed(1)+' s':ready?phone()?'Tap to phase':'Phase · Space':'Phase '+r.charge+' / 3');
  $('power').className='power '+mode;
  if($('cells').dataset.n!=r.charge){$('cells').dataset.n=r.charge;$('cells').innerHTML=[0,1,2].map(j=>'<i class="'+(j<r.charge?'charged':'')+'"></i>').join('')}
- let message=intro>0?'<span class="aqua">'+(r.time>0?'Resume':s?s.name:'Ready')+'</span><small>'+(s&&s.i>0?stepHint(s):instructionLine())+'</small>':r.newSector>0?'<span class="aqua">'+worlds[k]+'</span><small>+1 life · +1,000</small>':headUntil>r.time?why:'';
+ let message=intro>0?'<span class="aqua">'+(r.time>0?'Resume':s?s.name:'Ready')+'</span><small>'+(type==='invitation'?'Beat '+fmt(r.ghost.score)+' points':s&&s.i>0?stepHint(s):instructionLine())+'</small>':r.newSector>0?'<span class="aqua">'+worlds[k]+'</span><small>+1 life · +1,000</small>':headUntil>r.time?why:'';
  let key=message;if($('stamp').dataset.content!==key){$('stamp').innerHTML=message;$('stamp').dataset.content=key}
  let hint=r.time<2.5?(phone()?'Tap the lane with the blue light':instructionLine()):r.time<4.62?'Blue rings score. Red walls hurt.':ready&&r.time<9?(phone()?'Tap Phase to smash through walls':'Space breaks through walls'):r.time<6.3&&r.charge?'Three rings charge Phase':'';
- if(s&&s.i>0)hint=r.time<3.6?stepHint(s):ready&&s.kind==='phase'?(phone()?'Tap Phase now':'Press Space for Phase'):'';
+ if(type==='invitation')hint=r.time<3.6?(phone()?'Tap the lane with the blue light':instructionLine()):ready?(phone()?'Tap Phase to smash through walls':'Press Space to break walls'):'';
+ else if(s&&s.i>0)hint=r.time<3.6?stepHint(s):ready&&s.kind==='phase'?(phone()?'Tap Phase now':'Press Space for Phase'):'';
  set('cue',intro>0?'':hint)
 }
 function message(e){
@@ -297,7 +305,7 @@ function results(){
 }
 function share(){
  const link=location.origin+location.pathname+'?'+(race.mission?'level='+(race.mission.i+1)+'&':'')+'race='+encode(race);
- const post='I scored '+fmt(race.pts)+' in FLINCH and flew '+km(courseDist(race))+'. Think you can beat me? This link puts my ghost on your track.';
+ const post='I scored '+fmt(race.pts)+' in FLINCH'+(race.mission?' on level '+(race.mission.i+1):'')+' and flew '+km(courseDist(race))+'. Think you can beat me? This link puts my ghost on your track.';
  const url='https://x.com/intent/tweet?text='+encodeURIComponent(post)+'&url='+encodeURIComponent(link);
  sheet('share',tag((race.mission?'Level '+pad(race.mission.i+1):modes[race.difficulty])+' · '+fmt(race.pts)+' points')+'<h1>Race my ghost</h1><p class="lead">Anyone who opens this link can race your flight on the same course.</p><input aria-label="Flight link" id="link" value="'+link+'" readonly><div class="stack">'+act('copy','Copy race link','copy')+'<a class="action secondary" href="'+url+'" rel="noopener noreferrer" target="_blank">Draft post on X ↗</a>'+act('film','Replay & save','play','secondary')+'<div class="row">'+(navigator.share?btn('native','Share','flat','share'):'')+btn('results','Back to score')+'</div></div>','results')
 }
@@ -464,7 +472,9 @@ function tick(t){
    let d=demo;
    if(pref.motion){
     menuTime+=dt;
-    if(menuTime>8.9){
+    if(menuTime>8.9&&phase==='duel'&&guest){
+      d=demo=make(guestIndex);d.ghost=null;d.z+=117;d.time=.78;d.craft=finalInvite?3:pref.craft;menuTime=0;
+    }else if(menuTime>8.9){
       let j=((d.tourIndex||0)+1)%chapters.length,k=chapters[j][0];d=demo=new Race(11119,0,null,k);d.course=chapters[j][1];d.craft=pref.craft;d.tourIndex=j;d.z+=111;d.time=.9;menuTime=0;
     }
     d.step(dt*.68,0,true);d.events.length=0;

@@ -1,16 +1,18 @@
 # FLINCH · Adding levels
 
-[Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
+[Race Nova in the final level](https://bigal1486.github.io/flinch/?final) · [Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
+
+The final challenge lends players the Phantom and starts them against the last rival. Guest challenges leave campaign progress untouched. End the last chapter with a rival to keep that shortcut active.
 
 ## Add a campaign level
 
 Open [campaign.js](campaign.js) and find the three rows in the last chapter. Add a comma and a new row after Final light, inside the same array.
 
 ```js
-['Midnight sun',2770,22,166,5,'chain',8,7364]
+['Midnight sun',2770,22,166,5,'rival','Orion',7364]
 ```
 
-This gives level 19 a 2,770 m course, 22 rings, a starting speed of 166 m/s, five lives and a bonus goal of eight consecutive rings. The last number is a new fixed seed so everyone gets the same course. Finish to unlock the next level. Reach the optional goal to get two stars, then do both without damage for three. The menu, saved records, stars, and finish screen all use the same list.
+This gives level 19 a 2,770 m course, 22 rings, a starting speed of 166 m/s, five lives and a points duel with Orion. The last number is a new fixed seed so everyone gets the same course. Finish to unlock the next level. Reach the optional goal to get two stars, then do both without damage for three. The menu, saved records, stars, and finish screen all use the same list.
 
 | Goal | Target | Example |
 | --- | --- | --- |
