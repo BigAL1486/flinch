@@ -135,7 +135,9 @@ function starTotal(){return progress.reduce((a,b)=>a+b,0)}
 if(!fleet[pref.craft]||fleet[pref.craft].at>unlocked())pref.craft=0;
 const starIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.2 7 1-5 5 1.1 7-6.1-3.4-6.1 3.4L7 14.2l-5-5 7-1Z"/></svg>';
 const starRow=n=>'<span aria-label="'+n+(n===1?' star':' stars')+'" class="medals">'+[1,2,3].map(x=>'<i class="'+(x<=n?'lit':'')+'">'+starIcon+'</i>').join('')+'</span>';
-const instructions=()=>phone()?'Drag anywhere to steer or tap a ring.':'Drag to steer, click a ring or use the arrow keys.';
+const desktop=()=>matchMedia('(any-pointer:fine)').matches;
+const instructions=()=>desktop()?'Slide one finger on your trackpad or move your mouse to steer. You can also click a ring.':'Drag anywhere to steer or tap a ring.';
+const steerHint=()=>desktop()?'Swipe to steer or click a ring':'Drag anywhere or tap a ring';
 const shipImage=i=>(i?21+i:'wing')+'.webp';
 const featureName=r=>r.course?.name||worlds[r.sector];
 const courseDist=r=>r.z-(r.mission?.from||0);
@@ -228,7 +230,7 @@ function missionResults(){
 
 function help(){
  sheet('help',tag('Pilot briefing')+'<h1>How to fly</h1><div class="stack">'+[
-  ['wheel',instructions()+' Lift to hold your line. Drag again from anywhere.'],
+  ['wheel',instructions()+(desktop()?' Horizontal two-finger swipes, dragging and arrow keys also work.':' Lift to hold your line. Drag again from anywhere.')],
   ['flag','Finish to unlock the next level. Meet its bonus goal for two stars. Do both without damage for three.'], 
   ['ring','Aim the center of the ship through the cyan rings. A string of clean passes multiplies your score.'],
   ['power','At a fork, choose either ring. The smaller gold ring adds 1,000 points and fully charges Phase.'],
@@ -264,7 +266,7 @@ function mergeSave(){
 }
 function settings(){
  const sensitivity=pref.sensitivity===1.32?'Quick':pref.sensitivity===.77?'Precision':'Standard';
- let switches=[['sound','Sound'],['music','Music'],['pov','Cockpit view'],['motion','Camera effects']];if(navigator.vibrate)switches.push(['haptic','Vibration']);
+ let switches=[['sound','Sound'],['music','Music'],['pov','Cockpit view'],['motion','Camera effects']];if(desktop())switches.push(['reverseSwipe','Reverse two-finger swipes']);if(navigator.vibrate)switches.push(['haptic','Vibration']);
  sheet('settings',tag('Flight deck')+'<h1>Settings</h1><div class="stack">'+btn('sensitivity','<span>Steering</span><b class="aqua">'+sensitivity+'</b>','toggle')+switches.map(([k,t])=>'<button class="toggle" aria-pressed="'+pref[k]+'" data-do="opt-'+k+'"><span>'+t+'</span><b class="'+(pref[k]?'aqua':'pale')+'">'+(pref[k]?'On':'Off')+'</b></button>').join('')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'Exit full screen':'Full screen','toggle','full'):'')+btn('transfer','Move progress','toggle','share')+act('home','Done','')+'<a class="flat" href="classic.html">Play the original tap game</a></div>')
 }
 function stat(a,b){return '<div><div class="tiny">'+a+'</div><div class="number">'+b+'</div></div>'}
@@ -300,8 +302,10 @@ function start(which,sector=0,replay=false){
 }
 function prepare(resume){
  let r=race;
+ const startX=helm.cursor;
  if(!resume)helm.reset();
- view('fly','<div class="full cockpit" id="air" aria-label="Drag anywhere to steer or tap the ring"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+(r.splits?r.splits.map(z=>'<b style="left:'+100*(z-r.mission.from)/r.mission.len+'%"></b>').join(''):r.mission?'':splits)+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments"><div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
+ view('fly','<div class="full cockpit" id="air" aria-label="'+instructions()+'"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+(r.splits?r.splits.map(z=>'<b style="left:'+100*(z-r.mission.from)/r.mission.len+'%"></b>').join(''):r.mission?'':splits)+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments"><div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
+ helm.anchor(startX);
  intro=resume?.65:r.mission?1.57:1.26;movement=0;headUntil=0;why='';startEmitted=false;previous=performance.now();
  engine();synth.tone(62,427,0,.8,.18,'triangle',.69);synth.tone(390,1100,0,1.17,.25,'wind',.99);paintHUD();
 }
@@ -326,10 +330,10 @@ function paintHUD(){
  if($('cells').dataset.n!=r.charge){$('cells').dataset.n=r.charge;$('cells').innerHTML=[0,1,2].map(j=>'<i class="'+(j<r.charge?'charged':'')+'"></i>').join('')}
  let message=intro>0?'<span class="aqua">'+(r.time>0?'Resume':s?s.name:'Ready')+'</span><small>'+(type==='invitation'?'Beat '+fmt(r.ghost.score)+' points':s&&s.i>0?stepHint(s):instructionLine())+'</small>':r.newSector>0?'<span class="aqua">'+worlds[k]+'</span><small>+1 life · +1,000</small>':headUntil>r.time?why:'';
  let key=message;if($('stamp').dataset.content!==key){$('stamp').innerHTML=message;$('stamp').dataset.content=key}
- let hint=r.time<2.5?'Drag anywhere or tap a ring':r.time<4.62?'Blue rings score. Red walls hurt.':ready&&r.time<9?(phone()?'Tap Phase to smash through walls':'Space breaks through walls'):r.time<6.3&&r.charge?'Three rings charge Phase':'';
- if(type==='invitation')hint=r.time<3.6?'Drag anywhere or tap a ring':'';
+ let hint=r.time<2.5?steerHint():r.time<4.62?'Blue rings score. Red walls hurt.':ready&&r.time<9?(phone()?'Tap Phase to smash through walls':'Space breaks through walls'):r.time<6.3&&r.charge?'Three rings charge Phase':'';
+ if(type==='invitation')hint=r.time<3.6?steerHint():'';
  else if(s&&s.i>0)hint=r.time<3.6?stepHint(s):ready&&s.kind==='phase'?(phone()?'Tap Phase now':'Press Space for Phase'):'';
- if(intro<=0&&r.time<2.65&&!helm.finger?.drag)hint='Drag anywhere or tap a ring';
+ if(intro<=0&&r.time<2.65&&!helm.finger?.drag)hint=steerHint();
  if(ready&&r.time>=3.6&&r.time<8.2&&(r.phaseUses===0||s?.kind==='rival'||type==='invitation')){
    hint=phone()?'Tap Phase for 2× ring points':'Space for 2× ring points';
  }
@@ -415,17 +419,18 @@ hud.addEventListener('click',e=>{
 });
 let shut=false,missing=false;
 const helm=new Rift.Helm();
-const instructionLine=()=>'Drag anywhere to steer';
+const instructionLine=()=>desktop()?'Slide to steer · No click needed':'Drag anywhere to steer';
 function chooseLane(n){
  if(!race||phase!=='fly')return;
  helm.keyboard(race,n);movement=race.time
 }
 function resetFinger(){
- if(helm.finger)helm.finger=null;
+ helm.finger=null;helm.anchor();
  keys.clear()
 }
 function onDeck(e){
- if(phase!=='fly'||e.button>0)return;
+ helm.anchor(e.pointerType==='mouse'?e.clientX:null);
+ if(phase!=='fly'||shut||e.button>0)return;
  const b=e.target.closest('button');
  if(b&&(b.id!=='power'||race.charge===3&&race.warp<=0))return;
  if(!helm.begin(race,e.pointerId,e.clientX,e.clientY,innerWidth,innerHeight,!pref.motion,pref.sensitivity))return;
@@ -435,14 +440,34 @@ function onDeck(e){
  if(synth.a?.state==='suspended'&&pref.sound)synth.wake()
 }
 function onDrag(e){
+ if(e.pointerType==='mouse'&&!helm.finger){
+   if(phase!=='fly'||shut||e.buttons||e.target.closest('button')||keys.size){
+     helm.anchor(e.clientX);return
+   }
+   helm.glide(race,e.clientX,innerWidth,innerHeight,e.timeStamp,pref.sensitivity);
+   return
+ }
  if(phase!=='fly'||helm.finger?.id!==e.pointerId)return;
  helm.move(race,e.pointerId,e.clientX,e.clientY);
  if(e.cancelable)e.preventDefault()
 }
+function onSwipe(e){
+ if(phase!=='fly'||shut||e.ctrlKey||e.metaKey||e.altKey||!e.deltaX)return;
+ if(e.cancelable)e.preventDefault();
+ if(Math.abs(e.deltaX)<Math.abs(e.deltaY)||keys.size||helm.finger)return;
+ // With natural scrolling the wheel delta goes against the fingers.
+ const natural=e.webkitDirectionInvertedFromDevice??/Mac|iPhone|iPad/.test(navigator.platform);
+ const direction=natural!==!!pref.reverseSwipe?-1:1;
+ const unit=e.deltaMode===1?16:e.deltaMode===2?Rift.thumbTravel(innerWidth,innerHeight):1;
+ helm.swipe(race,direction*unit*e.deltaX,innerWidth,innerHeight,e.timeStamp,pref.sensitivity)
+}
+hud.addEventListener('wheel',onSwipe,{passive:false});
+hud.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')helm.anchor()});
 hud.addEventListener('pointerdown',onDeck,{passive:false});
 hud.addEventListener('pointermove',onDrag,{passive:false});
 for(const k of ['pointerup','pointercancel','lostpointercapture'])hud.addEventListener(k,e=>{
- if(phase==='fly')helm.end(race,e.pointerId,e.clientX,e.clientY,k!=='pointerup')
+ if(phase==='fly')helm.end(race,e.pointerId,e.clientX,e.clientY,k!=='pointerup');
+ if(e.pointerType==='mouse'&&k!=='lostpointercapture')helm.anchor(k==='pointerup'?e.clientX:null)
 });
 hud.addEventListener('contextmenu',e=>{if(phase==='fly')e.preventDefault()});
 hud.addEventListener('touchmove',e=>{if(phase==='fly'&&e.cancelable)e.preventDefault()},{passive:false});
@@ -491,7 +516,13 @@ function resize(){
  }
  waitResize=true
 }
-addEventListener('resize',resize);
+// Browsers can emit resize without changing the horizontal playing area.
+// Keep the last pointer position so the very next turn still registers.
+let steeringWidth=innerWidth;
+addEventListener('resize',()=>{
+ if(steeringWidth!==innerWidth){steeringWidth=innerWidth;helm.anchor()}
+ resize()
+});
 bg.addEventListener('webglcontextlost',e=>{e.preventDefault();missing=true;freeze()});
 bg.addEventListener('webglcontextrestored',()=>{renderer=new Velocity(bg,fx,images);resize();missing=false;thaw()});
 let crash=0;

@@ -37,13 +37,14 @@ console.log('Continuous steering, regrip, bounds, second pointer, cancellation a
 
 // A player responds 170 ms after a crossing and takes 79 ms to drag or tap.
 // Render frames schedule input. Physics advances in the same substeps as flight.js.
-function fly(s,fps,w,h,tap,cockpit,collectGold){
+function fly(s,fps,w,h,tap,cockpit,collectGold,mode=tap?'tap':'drag'){
  const r=make(s.i),helm=new Helm(),calm=w===844;
  r.pov=cockpit;
- const info=`${s.name} ${w}x${h} ${fps} fps ${tap?'tap':'drag'} ${cockpit?'cockpit':'chase'}`;
+ const info=`${s.name} ${w}x${h} ${fps} fps ${mode} ${cockpit?'cockpit':'chase'}`;
  const step=thumbTravel(w,h),y=h*.78,n=Math.ceil(120/fps);
  let x=w*.5,action,last=-1,crossed=0;
- if(!tap)helm.begin(r,1,x,y,w,h,calm);
+ if(mode==='drag')helm.begin(r,1,x,y,w,h,calm);
+ if(mode==='glide')helm.anchor(x);
  while(!r.over&&r.time<60){
    const g=r.list[r.i];
    if(g&&last!==r.i&&r.time-crossed>=.17-1e-6){
@@ -69,8 +70,11 @@ function fly(s,fps,w,h,tap,cockpit,collectGold){
        helm.move(r,1,u,v);
        if(t===1)helm.end(r,1,u,v);
      }else{
+       const prev=x;
        x=action.x+(action.end-action.x)*t;
-       helm.move(r,1,x,y);
+       if(mode==='glide')helm.glide(r,x,w,h,r.time*1000);
+       else if(mode==='swipe')helm.swipe(r,x-prev,w,h,r.time*1000);
+       else helm.move(r,1,x,y);
      }
      if(t===1)action=null;
    }
@@ -105,3 +109,32 @@ for(const fps of [20,24,30,60,120]){
  }
  console.log(fps+' fps:',count,'three-star runs via drag / tap. Lowest expert challenge score',lowest);
 }
+
+// Releasing after a click, leaving the game and switching input methods.
+{
+ const r=make(0),h=new Helm(),w=1440,height=900,step=thumbTravel(w,height);
+ h.anchor(345);
+ assert(!h.glide(r,346,w,height,10));
+ assert(h.glide(r,345+step,w,height,18));near(r.target,4.9);
+ h.glide(r,345-step,w,height,28);near(r.target,-4.9);
+ h.anchor();h.glide(r,982,w,height,200);near(r.target,-4.9);
+ r.z=r.list[0].z-85;
+ const [x,y]=new View(r,w,height).at(0,1.94,r.list[0].z);
+ h.begin(r,1,x,y,w,height);h.end(r,1,x,y);h.anchor(x);near(r.target,0);
+ assert(h.lock);assert(!h.glide(r,x+3,w,height,211));assert(h.lock);
+ h.glide(r,x+step,w,height,220);near(r.target,4.9);assert(!h.lock);
+ h.keyboard(r,-1);h.glide(r,x+step+1,w,height,300);near(r.target,-4.9);
+ h.glide(r,x+2*step,w,height,310);near(r.target,0);
+ h.swipe(r,step,w,height,400);near(r.target,4.9);
+ h.swipe(r,3,w,height,408);near(r.target,4.9);
+ h.swipe(r,-step,w,height,420);near(r.target,0);
+ h.begin(r,7,44,50,w,height);
+ assert(!h.glide(r,120,w,height,600));assert(!h.swipe(r,-step,w,height,610));near(r.target,0);
+ h.move(r,7,44+step,50);near(r.target,4.9);
+}
+let free=0;
+for(const [w,h] of [[1024,640],[1440,900],[1920,1080]])for(const mode of ['glide','swipe'])
+ for(const fps of [20,30,60,120])for(const s of stages)for(const first of [false,true]){
+   fly(s,fps,w,h,false,first,true,mode);free++
+ }
+console.log(free,'three-star runs without pressing a button to steer, using pointer movement and horizontal scrolling');

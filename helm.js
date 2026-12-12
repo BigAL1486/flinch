@@ -22,7 +22,44 @@ function pick(r,w,h,x,y,calm){
 // soft capture area. A clean release holds the selected heading. No re-centering.
 class Helm{
  constructor(){this.reset()}
- reset(x=0){this.raw=x;this.finger=null;this.lock=null;this.key=null}
+ reset(x=0){this.raw=x;this.finger=null;this.lock=null;this.key=null;this.anchor()}
+ // A trackpad reports one finger as mouse movement, even without a press.
+ // Anchor relative to the last pointer position, never to a screen lane.
+ anchor(x=null){
+   this.cursor=x;this.lastSlide=-Infinity;this.scroll=null
+ }
+ shift(r,dx,px){
+   this.key=null;this.lock=null;
+   this.raw=bounds(this.raw+dx*4.9/px);
+   this.apply(r)
+ }
+ glide(r,x,w,h,time,sensitivity=1){
+   if(this.finger||this.cursor===null){this.anchor(x);return false}
+   const dx=x-this.cursor;
+   // Ignore small incidental movement after clicking a ring or typing.
+   // Accumulate slow movement until it crosses the threshold.
+   if(!dx||abs(dx)<(this.lock||this.key!==null?7:time-this.lastSlide>135?3:0))return false;
+   this.cursor=x;this.lastSlide=time;this.scroll=null;
+   this.shift(r,dx,gain(w,h,sensitivity));return true
+ }
+ // Two-finger gestures arrive as horizontal scrolling. Filter the decaying
+ // tail of a flick so inertia cannot keep moving the ship after release.
+ swipe(r,dx,w,h,time,sensitivity=1){
+   if(this.finger||!dx)return false;
+   let s=this.scroll;
+   if(!s||time-s.at>110||dx*s.sign<0){
+     s=this.scroll={sign:Math.sign(dx),peak:0,pending:0,started:false};
+   }
+   s.at=time;
+   const speed=abs(dx);
+   if(speed<s.peak*.38)return false;
+   s.peak=max(speed,s.peak*.87);
+   s.pending+=dx;
+   if(!s.started&&abs(s.pending)<3)return false;
+   s.started=true;
+   this.shift(r,s.pending,gain(w,h,sensitivity));
+   s.pending=0;this.lastSlide=-Infinity;return true
+ }
  begin(r,id,x,y,w,h,calm,sensitivity=1){
    if(this.finger)return false;
    this.finger={id,width:w,x0:x,y0:y,last:x,drag:false,px:gain(w,h,sensitivity),
@@ -35,12 +72,9 @@ class Helm{
    if(!f.drag){
      if(abs(x-f.x0)<(f.pick?10:3.5))return false;
      f.drag=true;
-     if(this.key!==null){this.raw=this.key*4.9;this.key=null}
    }
-   this.lock=null;
-   this.raw=bounds(this.raw+(x-f.last)*4.9/f.px);
+   this.shift(r,x-f.last,f.px);
    f.last=x;
-   this.apply(r);
    return true
  }
  end(r,id,x,y,cancel=false){
@@ -57,7 +91,7 @@ class Helm{
    this.finger=null;
  }
  keyboard(r,n){
-   this.finger=null;this.key=n;this.lock=null;this.raw=n*4.9;this.apply(r)
+   this.anchor(this.cursor);this.finger=null;this.key=n;this.lock=null;this.raw=n*4.9;this.apply(r)
  }
  apply(r){
    const g=r.list[r.i],x=this.raw;
