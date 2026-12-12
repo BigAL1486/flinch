@@ -4,21 +4,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#040714">
 <title>FLINCH · Rift Racer</title>
-<meta name="description" content="Race 12 km through four worlds. Fly through blue rings, dodge red barriers, then send a friend a link to race your ghost.">
+<meta name="description" content="Race from a waterfall to an erupting volcano. Fly through blue rings, dodge red barriers, then send a friend a link to race your ghost.">
 <meta property="og:title" content="FLINCH · Race my ghost">
-<meta property="og:description" content="Four worlds. Twelve kilometres. One life bar. Fly the rings and phase through the walls.">
+<meta property="og:description" content="Cockpit or chase view. One life bar. Fly the rings and phase through the walls.">
 <meta name="twitter:card" content="summary_large_image">
-<meta property="og:image" content="https://bigal1486.github.io/flinch/race.jpg">
-<meta name="twitter:image" content="https://bigal1486.github.io/flinch/race.jpg">
+<meta property="og:image" content="https://bigal1486.github.io/flinch/coast.jpg">
+<meta name="twitter:image" content="https://bigal1486.github.io/flinch/coast.jpg">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="riftSun.webp" as="image">
-<link rel="preload" href="surface.webp" as="image">
+<link rel="preload" href="karst.webp" as="image">
+<link rel="preload" href="tarmac.webp" as="image">
 <link rel="preload" href="wing.webp" as="image">
-<link rel="stylesheet" href="flight.css">
-<script defer src="lens.js"></script><script defer src="rift.js"></script><script defer src="velocity.js"></script><script defer src="sound.js"></script><script defer src="flight.js"></script>
+<link rel="stylesheet" href="flight.css?v=7">
+<script defer src="lens.js?v=7"></script>
+<script defer src="levels.js?v=7"></script>
+<script defer src="rift.js?v=7"></script>
+<script defer src="scenery.js?v=7"></script>
+<script defer src="water.js?v=7"></script>
+<script defer src="velocity.js?v=7"></script>
+<script defer src="studio.js?v=7"></script>
+<script defer src="sound.js?v=7"></script>
+<script defer src="flight.js?v=7"></script>
 </head><body>
 <canvas id="bg" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
-<main id="hud"><div class="loading"><img src="mark.svg" alt="FLINCH"><span>Igniting engines</span><progress id="load" value="0" max="6"></progress></div></main>
+<main id="hud"><div class="loading"><img src="mark.svg" alt="FLINCH"><span>Igniting engines</span><progress id="load" value="0" max="13"></progress></div></main>
 <div id="notice" role="status"></div>
 <noscript>FLINCH needs JavaScript to fly.</noscript>
 </body></html>

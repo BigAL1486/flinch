@@ -3,7 +3,10 @@
 if(new URLSearchParams(location.search).has('d')){location.replace('classic.html'+location.search);return}
 const {Race,Velocity,clamp,parse,encode,today,worlds,modes,skies,distance,finish,gateX}=Rift;
 const $=id=>document.getElementById(id),hud=$('hud'),bg=$('bg'),fx=$('fx'),images={};
+const count=worlds.length,pad=n=>String(n).padStart(2,'0'),total=(finish/1000)+' km',splits=worlds.slice(1).map((_,i)=>'<b style="left:'+((i+1)*100/count)+'%"></b>').join('');
+let film;
 const syms={
+ camera:'<path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/>',
  play:'<path d="M6 3 21 12 6 21Z" fill="currentColor"/>',
  mute:'<path d="M2 9h5l5-5v16l-5-5H2ZM16 9l6 6m0-6-6 6"/>',
  sound:'<path d="M2 9h5l5-5v16l-5-5H2ZM16 8q4 4 0 8M19 5q7 7 0 14"/>',
@@ -23,7 +26,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+syms[k]+'</svg>';
 const btn=(a,t,style='flat',i='',label='')=>'<button data-do="'+a+'" class="'+style+'"'+(label?' aria-label="'+label+'"':'')+'>'+(i?icon(i):'')+t+'</button>';
 const circ=(a,i,l)=>btn(a,'','icon',i,l),fmt=n=>Math.round(n).toLocaleString('en-US'),km=z=>(z/1000).toFixed(2)+' km',tag=t=>'<div class="tag">'+t+'</div>',act=(a,t,i='play',style='')=>btn(a,t,'action '+style,i);
 const keys=new Set(),touch=matchMedia('(pointer:coarse)').matches;
-let pref={sound:true,music:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,haptic:true,open:0,diff:0,races:0,best:[0,0,0],far:0,combo:0,clears:0,day:0,daily:0};
+let pref={pov:false,sound:true,music:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,haptic:true,open:0,diff:0,races:0,best:[0,0,0],far:0,combo:0,clears:0,day:0,daily:0};
 try{let data=JSON.parse(localStorage.getItem('flinch.flight.1'));if(data?.best?.length===3)Object.assign(pref,data)}catch{}
 function save(){try{localStorage.setItem('flinch.flight.1',JSON.stringify(pref))}catch{}}
 let race,phase='loading',demo,renderer,time=0,previous=0,menuTime=0,quality=1,badFrames=0,ghost=new URLSearchParams(location.search).has('pilot')?Rift.rival():parse(new URLSearchParams(location.search).get('race')),type='run',difficulty=pref.diff,
@@ -56,7 +59,7 @@ function scoreSound(r){
  let i=Math.floor(r.time*9.28);
  if(!pref.music||i===beat)return;
  beat=i;if(synth.current.length>230)synth.current=synth.current.slice(-112);
- let root=[55,65.406,49,73.416][r.sector]*[1,1,.75,.89][Math.floor(i/16)%4];
+ let root=Rift.levels[r.sector].music*[1,1,.75,.89][Math.floor(i/16)%4];
  if(i%4===0||(i%16===14)){n(171,39,0,.24,.45);n(3100,388,.002,.035,.157,'wind')}
  if(i%8===4){n(2600,1310,.004,.164,.3,'wind');n(210,134,0,.133,.11,'triangle')}
  if(i%2===1||jet)n(7200,4500,0,.076,.100,'wind',.008,(i%4-1.5)*.29);
@@ -79,14 +82,14 @@ function notice(t){
 function view(p,html){phase=p;hud.innerHTML=html;$('notice').textContent='';keys.clear()}
 function sheet(p,body,back='home'){view(p,(back?'<div class="exit">'+circ(back,'close','Close')+'</div>':'')+'<div class="full sheet"><div class="panel">'+body+'</div></div>')}
 function resetDemo(){
- demo=new Race(11119,0,null,0);demo.z=302;demo.i=1;demo.time=2.5;demo.x=1.7;demo.target=4.9;
+ demo=new Race(11119,0,null,0);demo.z=111;demo.time=.9;demo.x=.4;demo.target=0;menuTime=0;
 }
 const instructions=()=>touch?'Slide left and right to steer.':'Move your mouse or use A and D.';
 function home(){
  stop();if(!demo)resetDemo();
  if(ghost){try{history.replaceState(null,'',location.pathname)}catch{}ghost=null}
  difficulty=pref.diff;
- view('home','<div class="full home"><div class="chrome">'+btn('records',pref.far?km(pref.far):'Records','pill','records')+'<div class="row">'+circ('help','help','How to fly')+circ('sound',pref.sound?'sound':'mute',pref.sound?'Mute':'Enable sound')+circ('settings','settings','Settings')+'</div></div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>Survive all four worlds.</div><div class="deck"><div class="switcher" aria-label="Difficulty">'+modes.map((s,i)=>'<button data-do="mode'+i+'" aria-pressed="'+(difficulty===i)+'">'+s+'</button>').join('')+'</div>'+act('run','Race now')+'<div class="steps">'+btn('sectors','Worlds','','flag')+btn('bot','Beat the bot','','power')+btn('daily','Daily','','calendar')+'</div></div></div><div class="preview"><span class="tiny">12 km &nbsp; / &nbsp; 4 worlds</span><span class="display" id="preview">'+worlds[demo.sector]+'</span></div></div>')
+ view('home','<div class="full home"><div class="chrome">'+btn('records',pref.far?km(pref.far):'Records','pill','records')+'<div class="row">'+circ('help','help','How to fly')+circ('sound',pref.sound?'sound':'mute',pref.sound?'Mute':'Enable sound')+circ('settings','settings','Settings')+'</div></div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>Survive all '+count+' worlds.</div><div class="deck"><div class="switcher" aria-label="Difficulty">'+modes.map((s,i)=>'<button data-do="mode'+i+'" aria-pressed="'+(difficulty===i)+'">'+s+'</button>').join('')+'</div>'+act('run','Race now')+'<div class="steps">'+btn('sectors','Worlds','','flag')+btn('bot','Beat the bot','','power')+btn('daily','Daily','','calendar')+'</div></div></div><div class="preview"><span class="tiny">'+total+' &nbsp; / &nbsp; '+count+' worlds</span><span class="display" id="preview">'+worlds[demo.sector]+'</span></div></div>')
 }
 function help(){
  sheet('help',tag('Pilot briefing')+'<h1>How to fly</h1><div class="stack">'+[
@@ -94,11 +97,12 @@ function help(){
   ['ring','Aim the center of the ship through the cyan rings. A string of clean passes multiplies your score.'],
   ['close','Red walls cost one life. A close shave slows time. Cross a world portal to repair one life.'],
   ['power','Three rings charge Phase. Tap the glowing button or press Space to blast through walls and score double.'],
-  ['share','Finish a run to send a link. Your friend will race alongside a replay of your flight.']
+  ['camera','Switch between chase and cockpit views with the camera button or C.'],
+  ['share','Replay any run and save a photo. Send your ghost link so friends can race you.']
  ].map(([i,t])=>'<div class="how">'+icon(i)+'<span>'+t+'</span></div>').join('')+act('run','Race now')+'</div>')
 }
 function settings(){
- let switches=[['sound','Sound'],['music','Music'],['motion','Camera effects']];if(navigator.vibrate)switches.push(['haptic','Vibration']);
+ let switches=[['sound','Sound'],['music','Music'],['pov','Cockpit view'],['motion','Camera effects']];if(navigator.vibrate)switches.push(['haptic','Vibration']);
  sheet('settings',tag('Flight deck')+'<h1>Settings</h1><div class="stack">'+switches.map(([k,t])=>'<button class="toggle" aria-pressed="'+pref[k]+'" data-do="opt-'+k+'"><span>'+t+'</span><b class="'+(pref[k]?'aqua':'pale')+'">'+(pref[k]?'On':'Off')+'</b></button>').join('')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'Exit full screen':'Full screen','toggle','full'):'')+act('home','Done','')+'<a class="flat" href="classic.html">Play the original tap game</a></div>')
 }
 function stat(a,b){return '<div><div class="tiny">'+a+'</div><div class="number">'+b+'</div></div>'}
@@ -106,33 +110,36 @@ function records(){
  sheet('records',tag('Local flight log')+'<h1>Records</h1><div class="grid">'+stat('Farthest',km(pref.far))+stat('Streak',pref.combo)+stat('Finishes',pref.clears)+'</div>'+modes.map((m,i)=>'<div class="toggle"><span>'+m+'</span><b class="aqua">'+fmt(pref.best[i])+' PTS</b></div>').join('')+'<p class="lead">'+pref.races+' runs saved on this device.</p>'+act('run','Race now'))
 }
 function sectors(){
- sheet('sectors',tag('Training routes')+'<h1>Worlds</h1><p class="lead">Reach a world to unlock starts there. Race from the first world to set records and send ghosts.</p>'+worlds.map((t,i)=>'<button data-do="sector'+i+'" class="course" style="--bgimg:url('+skies[i]+'.webp)" '+(i>pref.open?'disabled':'')+'><span><b>0'+(i+1)+' &nbsp; '+(i*3)+' km</b><strong class="display">'+t+'</strong></span>'+icon(i>pref.open?'lock':'play')+'</button>').join('')+btn('home','Back'))
+ sheet('sectors',tag('Training routes')+'<h1>Worlds</h1><p class="lead">Reach a world to unlock starts there. Race from the first world to set records and send ghosts.</p>'+worlds.map((t,i)=>'<button data-do="sector'+i+'" class="course" style="--bgimg:url('+skies[i]+'.webp)" '+(i>pref.open?'disabled':'')+'><span><b>'+pad(i+1)+' &nbsp; '+(i*distance/1000)+' km</b><strong class="display">'+t+'</strong></span>'+icon(i>pref.open?'lock':'play')+'</button>').join('')+btn('home','Back'))
 }
 function daily(){
- let k=today()%4;
+ let k=today()%count;
  sheet('daily',tag('Daily circuit · '+new Date().toUTCString().slice(5,16))+'<h1>One course</h1><div class="banner" style="background-image:url('+skies[k]+'.webp)"><img src="wing.webp" alt=""></div><p class="lead">Everyone gets the same course today. Race at Inferno speed and send a ghost to anyone who thinks they can beat you.</p><div class="tiny">Today’s best &nbsp; '+fmt(pref.day===today()?pref.daily:0)+'</div><div class="stack">'+act('dailyGo','Race daily')+'</div>')
 }
 function duel(){
- sheet('duel',tag((ghost.bot?'Bot challenge':'A rival is waiting')+' · '+modes[ghost.difficulty])+'<h1>Beat '+fmt(ghost.score)+'</h1><div class="banner" style="background-image:url('+skies[Math.min(3,Math.floor(ghost.end/distance))]+'.webp)"><img src="wing.webp" alt=""></div><p class="lead">'+(ghost.bot?'The bot made it 4,321 m. Race its ghost and beat its score.':'Race their ghost on the same course.')+' Fly through blue rings and avoid red walls.<br>'+instructions()+'</p>'+act('ghost','Race ghost')+'<div>'+btn('home','Fly solo')+'</div>')
+ resetDemo();menuTime=1;
+ const name=ghost.bot?'The bot':'Your rival';
+ const bestLine=name+' flew '+fmt(ghost.end)+' m. Race '+(ghost.bot?'its':'their')+' ghost.';
+ view('duel','<div class="full home duel"><div class="chrome">'+btn('home','Fly solo','pill','play')+'<div class="pill">'+modes[ghost.difficulty]+'</div></div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="duel-details"><h1>Beat <span class="aqua">'+fmt(ghost.score)+'</span></h1><div class="brief">'+bestLine+'</div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>'+instructions()+'</div></div><div class="deck">'+act('ghost','Race ghost')+'</div></div></div>')
 }
 function start(which,sector=0,replay=false){
  stop();type=which;practicing=sector;
  difficulty=which==='ghost'?ghost.difficulty:which==='daily'?1:pref.diff;
  const seed=which==='ghost'?ghost.seed:which==='daily'?today():replay?race.seed:Math.floor(Math.random()*4294967295);
- race=new Race(seed,difficulty,which==='ghost'?ghost:null,sector);best=false;
+ race=new Race(seed,difficulty,which==='ghost'?ghost:null,sector);race.pov=pref.pov;film=new Rift.Reel(race);best=false;
  prepare(false);
 }
 function prepare(resume){
  let r=race;
- view('fly','<div class="full cockpit" id="air" aria-label="Flight controls"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments"><div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
+ view('fly','<div class="full cockpit" id="air" aria-label="Flight controls"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+splits+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments"><div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
  intro=resume?.86:1.26;movement=0;headUntil=0;why='';startEmitted=false;previous=performance.now();
  engine();synth.tone(62,427,0,.8,.18,'triangle',.69);synth.tone(390,1100,0,1.17,.25,'wind',.99);paintHUD();
 }
 function paintHUD(){
  let r=race,k=r.sector;
  const set=(id,msg)=>{let e=$(id);if(e.textContent!==String(msg))e.textContent=msg};
- set('level','0'+(k+1)+' / 04 · '+modes[difficulty]);set('sector',worlds[k]);set('score',fmt(r.pts));
- set('km',km(r.z));set('target',r.ghost?(r.ghost.bot?'BOT ':'RIVAL ')+fmt(r.ghost.score):'12.00 KM');
+ set('level',pad(k+1)+' / '+pad(count)+' · '+modes[difficulty]);set('sector',worlds[k]);set('score',fmt(r.pts));
+ set('km',km(r.z));set('target',r.ghost?(r.ghost.bot?'BOT ':'RIVAL ')+fmt(r.ghost.score):km(finish).toUpperCase());
  $('progress').style.transform='scaleX('+r.z/finish+')';
  if($('hull').dataset.lives!=r.hull){$('hull').dataset.lives=r.hull;$('hull').innerHTML=Array.from({length:r.maxHull},(_,i)=>'<span class="'+(i<r.hull?'on'+(r.hull===1?' danger':''):'')+'"></span>').join('')}
  set('speed',Math.round(intro?0:r.velocity*3.6));set('streak',r.combo>1?r.combo+' STREAK · ×'+Math.min(5,1+Math.floor(r.combo/4)):'Velocity');
@@ -169,21 +176,32 @@ function finishRace(){
 function results(){
  const r=race,g=r.ghost,beats=g&&r.pts>g.score;
  let headline=g?beats?'Rival beaten':r.pts===g.score?'Dead heat':'Ghost wins':r.won?'You escaped':best?'New record':'Flight over';
- let note=g?'Rival score &nbsp; '+fmt(g.score):r.won?'All four worlds cleared':r.practice?'Practice run':modes[r.difficulty]+' · '+worlds[r.sector];
+ let note=g?'Rival score &nbsp; '+fmt(g.score):r.won?'All '+count+' worlds cleared':r.practice?'Practice run':modes[r.difficulty]+' · '+worlds[r.sector];
  let body=tag(note)+'<h2>'+headline+'</h2><div class="big aqua">'+fmt(r.pts)+'</div><div class="grid">'+stat('Distance',km(r.z))+stat('Rings',r.rings)+stat('Streak',r.best)+'</div><div class="tiny">'+r.time.toFixed(1)+' s &nbsp; · &nbsp; '+Math.round(r.velocity*3.6)+' km/h &nbsp; · &nbsp; '+r.near+' close calls</div>';
- body+='<p class="lead">'+(beats?'You beat the ghost. Send your own flight to a friend.':r.won?'You made it through the eclipse. Send your ghost to the next pilot.':r.rings<3?'Aim the nose through the blue opening. Stay clear of red barriers.':'Fly through three rings and activate Phase to break walls.')+'</p>';
- body+='<div class="stack">'+act('again','Race again','retry')+(!r.practice?act('share','Share my ghost','share','secondary'):'')+'<div class="row">'+btn('sectors','Worlds','flat','flag')+btn('home','Home')+'</div></div>';
+ body+='<p class="lead">'+(beats?'You beat the ghost. Send your own flight to a friend.':r.won?'You cleared the final gate. Send your ghost to the next pilot.':r.rings<3?'Aim the nose through the blue opening. Stay clear of red barriers.':'Fly through three rings and activate Phase to break walls.')+'</p>';
+ body+='<div class="stack">'+act('again','Race again','retry')+(!r.practice?act('share','Share my ghost','share','secondary'):'')+'<div class="row endlinks">'+btn('film','Replay','flat','play')+btn('sectors','Worlds','flat','flag')+btn('home','Home')+'</div></div>';
  sheet('result',body)
 }
 function share(){
- let link=location.origin+location.pathname+'?race='+encode(race);
- sheet('share',tag(modes[race.difficulty]+' · '+fmt(race.pts)+' points')+'<h1>Race my ghost</h1><p class="lead">This link carries your flight path. Your friend sees your ship alongside theirs on the same course.</p><input aria-label="Flight link" id="link" value="'+link+'" readonly><div class="stack">'+act('copy','Copy race link','copy')+(navigator.share?act('native','Share','share','secondary'):'')+btn('results','Back to score')+'</div>','results')
+ const link=location.origin+location.pathname+'?race='+encode(race);
+ const post='I scored '+fmt(race.pts)+' in FLINCH and flew '+km(race.z)+'. Think you can beat me? This link puts my ghost on your track.';
+ const url='https://x.com/intent/tweet?text='+encodeURIComponent(post)+'&url='+encodeURIComponent(link);
+ sheet('share',tag(modes[race.difficulty]+' · '+fmt(race.pts)+' points')+'<h1>Race my ghost</h1><p class="lead">Anyone who opens this link can race your flight on the same course.</p><input aria-label="Flight link" id="link" value="'+link+'" readonly><div class="stack">'+act('copy','Copy race link','copy')+'<a class="action secondary" href="'+url+'" rel="noopener noreferrer" target="_blank">Draft post on X ↗</a>'+act('film','Replay & save','play','secondary')+'<div class="row">'+(navigator.share?btn('native','Share','flat','share'):'')+btn('results','Back to score')+'</div></div>','results')
+}
+function toggleCamera(){
+ if(phase==='theater'){if(!film.recording)film.switch();return}
+ if(phase!=='fly')return;
+ race.pov=pref.pov=!race.pov;save()
+}
+function cinema(){
+ view('theater','');
+ film.open(hud,renderer,results,notice,!pref.motion)
 }
 async function copy(native){
  let input=$('link'),url=input.value;
  try{if(native)await navigator.share({title:'FLINCH',text:'I made it '+km(race.z)+' in FLINCH and scored '+fmt(race.pts)+'. Race my ghost!',url});else{await navigator.clipboard.writeText(url);notice('Race link copied')}}catch(e){if(e.name==='AbortError')return;input.focus();input.select();try{if(document.execCommand('copy'))return notice('Race link copied')}catch{}notice('Select the link to copy it')}
 }
-const actions={bot(){ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>start('ghost'),again:()=>start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
+const actions={camera:toggleCamera,film:cinema,bot(){ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>start('ghost'),again:()=>start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
  phase(){if(!race.activate()&&race.warp<=0)notice('Collect three blue rings to charge Phase')},
  sound(){pref.sound=!pref.sound;save();home();if(pref.sound)synth.click()},
  async full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();settings()}catch{notice('Full screen isn’t available here')}},
@@ -193,7 +211,7 @@ hud.addEventListener('click',e=>{
  let el=e.target.closest('[data-do]');if(!el||el.disabled)return;
  let a=el.dataset.do;if(a!=='sound'&&a!=='pause'&&a!=='phase')synth.click();
  if(a.startsWith('mode')){pref.diff=+a.at(-1);save();home();notice(['Sprint · 5 lives · 454 km/h start','Inferno · 4 lives · 558 km/h start','Singularity · 3 lives · 667 km/h start'][pref.diff])}
- else if(a.startsWith('sector'))start('run',+a.at(-1));
+ else if(a.startsWith('sector'))start('run',+a.slice(6));
  else if(a.startsWith('opt-')){let k=a.slice(4);pref[k]=!pref[k];save();settings()}
  else actions[a]?.();
 });
@@ -216,9 +234,15 @@ function aim(e){
 }
 hud.addEventListener('pointerdown',aim);hud.addEventListener('pointermove',aim);
 document.addEventListener('keydown',e=>{
- if(e.repeat||e.target.tagName==='INPUT')return;
+ if(e.repeat||(e.target.tagName==='INPUT'&&phase!=='theater'))return;
  const k=e.code;
- if(k==='Escape'||k==='KeyP'){if(phase==='fly')pause();else if(phase==='pause')prepare(true);else hud.querySelector('.exit button')?.click();return}
+ if(k==='KeyC'){toggleCamera();return}
+ if(phase==='theater'){
+   if(k==='Escape')film.close();
+   else if(k==='Space'){e.preventDefault();if(!film.recording)film.play(!film.playing)}
+   return
+ }
+ if(k==='Escape'||k==='KeyP'){if(phase==='duel')home();else if(phase==='fly')pause();else if(phase==='pause')prepare(true);else hud.querySelector('.exit button')?.click();return}
  if(phase==='fly'){
    if(k==='Space'||k==='ArrowUp'||k==='KeyW'){e.preventDefault();actions.phase();return}
    let direction=['KeyA','ArrowLeft'].includes(k)?-1:['KeyD','ArrowRight'].includes(k)?1:0;
@@ -229,8 +253,8 @@ document.addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function resize(){
  if(!renderer)return;let w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),m=w*h;
- let a=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?1550000*quality:222000)/m));
- let b=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?1920000*quality:646000)/m));
+ let a=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?2073600*quality:705000)/m));
+ let b=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?2170000*quality:890000)/m));
  bg.width=Math.round(w*a);bg.height=Math.round(h*a);fx.width=Math.round(w*b);fx.height=Math.round(h*b);
  waitResize=true
 }
@@ -240,11 +264,12 @@ bg.addEventListener('webglcontextrestored',()=>{renderer=new Velocity(bg,fx,imag
 let gesture=false,crash=0;
 function tick(t){
  requestAnimationFrame(tick);if(!renderer||document.hidden)return;
+ if(phase==='theater'){film.step(t,waitResize);waitResize=false;previous=t;return}
  let gap=t-previous;
- if(phase!=='fly'&&phase!=='landing'&&!waitResize&&(phase!=='home'||gap<36||!pref.motion))return;
+ if(phase!=='fly'&&phase!=='landing'&&!waitResize&&((phase!=='home'&&phase!=='duel')||gap<36||!pref.motion))return;
  let dt=clamp(gap/1000,0,.079);previous=t;waitResize=false;
  if(phase==='fly'){
-  if(gap>34&&gap<130&&badFrames<36&&++badFrames===36){quality=.65;resize()}
+  if(gap>30&&gap<130&&badFrames<35&&++badFrames===35){quality=.62;resize()}
   if(intro>0)intro=Math.max(0,intro-dt);
   else{
    if(!startEmitted){startEmitted=true;synth.tone(139,43,0,.41,.53);synth.tone(600,2900,0,.7,.43,'wind',.41)}
@@ -252,31 +277,50 @@ function tick(t){
    if((left||right)&&race.time-movement>.32)race.target=(right?4.9:0)-(left?4.9:0);
    let n=Math.ceil(dt*120);
    for(let i=0;i<n;i++)race.step(dt/n);
+   let local=race.z%distance,theme=Rift.levels[race.sector].theme;
+   if(theme==='islands'||theme==='harbour')for(let line of (theme==='islands'?[294,2150]:[908,2180])){
+    let cue=line-106;
+    if((race.cueAt||0)<cue&&local>=cue){
+     synth.tone(260,1290,0,.69,.19,'wind',.53,.67);synth.tone(202,72,.32,1.16,.15,'triangle',.25,.62);
+     synth.tone(990,135,.52,1.44,.38,'wind',.24,.65)
+    }
+   }
+   race.cueAt=local;
    scoreSound(race);race.events.splice(0).forEach(message);
    if(race.sector>pref.open){pref.open=race.sector;save()}
   }
   paintHUD();
   renderer.frame(race,false,!pref.motion);
+  if(intro<=0)film.capture(race);
   if(race.over){phase='landing';crash=.63}
  }else if(phase==='landing'){
   crash-=dt;race.time+=dt;race.hit=Math.max(0,race.hit-dt*.74);renderer.frame(race,false,!pref.motion);
   if(crash<=0)finishRace()
- }else if(phase==='home'||phase==='loading'){
+ }else if(phase==='home'||phase==='duel'||phase==='loading'){
    let d=demo;
    if(pref.motion){
-    d.step(dt*.57,0,true);d.events.length=0;
+    menuTime+=dt;
+    if(menuTime>8.9){
+      let k=(d.sector+1)%count;d=demo=new Race(11119,0,null,k);d.z+=111;d.time=.9;menuTime=0;
+    }
+    d.step(dt*.68,0,true);d.events.length=0;
     if(d.over||d.z>finish-2){resetDemo();d=demo}
    }
-   renderer.frame(d,true,!pref.motion);if($('preview'))$('preview').textContent=worlds[d.sector]
+   renderer.frame(d,true,!pref.motion);
+   if(pref.motion){
+    const fade=Math.max(0,1-Math.min(menuTime,8.9-menuTime)/.29);
+    if(fade>0){let c=fx.getContext('2d');c.save();c.resetTransform();c.fillStyle='rgba(1,6,14,'+fade+')';c.fillRect(0,0,fx.width,fx.height);c.restore()}
+   }
+   if($('preview'))$('preview').textContent=worlds[d.sector]
  }else if(race)renderer.frame(race,false,true);
  else renderer.frame(demo,true,true)
 }
 async function load(){
  const fetchArt=k=>new Promise((yes,no)=>{let im=new Image();im.onload=()=>{images[k]=im;$('load').value++;yes()};im.onerror=no;im.src=(k===21?'wing':k)+'.webp'});
- await Promise.all([21,'surface',...skies].map(fetchArt));
- renderer=new Velocity(bg,fx,images);resize();resetDemo();previous=performance.now();
+ $('load').max=Rift.art.length;await Promise.all(Rift.art.map(fetchArt));
+ renderer=new Velocity(bg,fx,images);resize();resetDemo();menuTime=1;previous=performance.now();
  renderer.frame(demo,true,!pref.motion);
  if(ghost)duel();else home();requestAnimationFrame(tick)
 }
-load().catch(()=>sheet('error',tag('Launch interrupted')+'<h2>Couldn’t load the course</h2><p class="lead">Check your connection and try again.</p>'+act('reload','Try again','retry'),''));
+load().catch(err=>{console.error(err);sheet('error',tag('Launch interrupted')+'<h2>Couldn’t load the course</h2><p class="lead">Check your connection and try again.</p>'+act('reload','Try again','retry'),'')});
 })();
