@@ -88,10 +88,11 @@ function resetDemo(){
 }
 const {chapters,stages,make,stars,goal,fleet,lane,laneX,sameLevelGhost}=Rift.Campaign;
 const query=new URLSearchParams(location.search),phone=()=>touch||innerWidth<741||(innerHeight<=490&&innerWidth<=1000);
-const finalInvite=query.has('final')&&!!stages.at(-1)&&stages.at(-1).kind==='rival';
-const guestIndex=finalInvite?stages.length-1:Number(query.get('level'))-1;
+const benchmark=Rift.Campaign.challenge(),astra=query.has('astra')&&benchmark;
+const finalInvite=!!astra||query.has('final')&&stages.at(-1)?.kind==='rival';
+const guestIndex=astra?astra.stage:finalInvite?stages.length-1:Number(query.get('level'))-1;
 let guest=null;
-if(finalInvite){guest=make(guestIndex).pacer;ghost=guest}
+if(finalInvite){guest=astra||make(guestIndex).pacer;ghost=guest}
 if(ghost&&stages[guestIndex]&&!ghost.bot){guest=sameLevelGhost(stages[guestIndex],ghost);ghost=guest}
 const progress=stages.map((s,i)=>Math.max(0,Math.min(3,Math.trunc(+pref.medals?.[i])||0)));
 pref.medals=progress;
@@ -104,7 +105,7 @@ function current(){return Math.min(stages.length-1,unlocked())}
 function starTotal(){return progress.reduce((a,b)=>a+b,0)}
 if(!fleet[pref.craft]||fleet[pref.craft].at>unlocked())pref.craft=0;
 const starIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.2 7 1-5 5 1.1 7-6.1-3.4-6.1 3.4L7 14.2l-5-5 7-1Z"/></svg>';
-const starRow=n=>'<span aria-label="'+n+' stars" class="medals">'+[1,2,3].map(x=>'<i class="'+(x<=n?'lit':'')+'">'+starIcon+'</i>').join('')+'</span>';
+const starRow=n=>'<span aria-label="'+n+(n===1?' star':' stars')+'" class="medals">'+[1,2,3].map(x=>'<i class="'+(x<=n?'lit':'')+'">'+starIcon+'</i>').join('')+'</span>';
 const instructions=()=>phone()?'Tap or slide to the blue lane light.':'Move your mouse or use A and D.';
 const shipImage=i=>(i?21+i:'wing')+'.webp';
 const featureName=r=>r.course?.name||worlds[r.sector];
@@ -180,12 +181,14 @@ function finishMission(){
 }
 function missionResults(){
  let r=race,s=r.mission,n=stars(r),[actual,need,target]=goal(r),last=s.i===stages.length-1,invited=type==='invitation',complete=unlocked()===stages.length;
- let headline=invited?(r.pts>r.ghost.score?(finalInvite?'Nova beaten':'Ghost beaten'):r.pts===r.ghost.score?'Dead heat':finalInvite?'Nova wins':'Ghost wins'):!r.won?'Try again':last&&complete?'All levels clear':n===3?'Perfect flight':'Level clear';
+ let headline=invited?(r.pts>r.ghost.score?(finalInvite?r.ghost.label+' beaten':'Ghost beaten'):r.pts===r.ghost.score?'Dead heat':finalInvite?r.ghost.label+' wins':'Ghost wins'):!r.won?'Try again':last&&complete?'All levels clear':n===3?'Perfect flight':'Level clear';
  let note=earned?'<button class="prize" data-do="hangar"><img src="'+shipImage(pref.craft)+'" alt=""><span>'+earned.name+' unlocked · Equipped</span></button>':invited?('Rival scored '+fmt(r.ghost.score)+' · '+(r.won?'Finish reached':'Hull lost')):!r.won?'Keep your nose in the blue rings. Use Phase to break through red walls.':n===3?(complete?'Campaign complete · '+starTotal()+' / '+3*stages.length+' stars':'All three stars earned'):(n===1?target+' for a second star.':'Clear the same goal without damage for three stars.');
+ if(r.won&&r.ghost&&r.pts<=r.ghost.score&&r.phaseUses<2)note='Phase doubles ring points. Use it on a streak to beat '+fmt(r.ghost.score)+'.';
+ const recordRace=benchmark?.stage===s.i&&r.won&&r.pacer&&r.pts>r.pacer.score&&(!invited||finalInvite&&!astra);
  let next=r.won&&s.i+1<stages.length&&s.i+1<=unlocked()&&!invited;
  let action=next?act('go-'+(s.i+1),'Next · Level '+pad(s.i+2)):r.won&&last&&!invited?act('campaign','All levels','flag'):act('again',invited?'Race again':'Retry level','retry');
  const links='<div class="row endlinks">'+btn('film','Replay','flat','play')+(next||r.won&&last&&!invited?btn('again','Retry','flat','retry'):'')+btn('campaign',invited?'Campaign':'Levels')+btn('home','Home')+'</div>';
- let body=tag('Level '+pad(s.i+1)+' · '+s.course.name)+'<h2>'+headline+'</h2><div class="award">'+starRow(n)+'</div><div class="grid">'+stat('Score',fmt(r.pts))+stat('Rings',r.rings+' / '+s.n)+stat(s.kind==='phase'?'Phase':'Streak',s.kind==='phase'?r.phaseUses:r.best)+'</div><div class="resultnote">'+note+'</div><div class="stack">'+action+act('share','Share my ghost','share','secondary')+links+'</div>';
+ let body=tag('Level '+pad(s.i+1)+' · '+s.course.name)+'<h2>'+headline+'</h2><div class="award">'+starRow(n)+'</div><div class="grid">'+stat('Score',fmt(r.pts))+stat('Rings',r.rings+' / '+s.n)+stat(s.kind==='phase'?'Phase':'Streak',s.kind==='phase'?r.phaseUses:r.best)+'</div><div class="resultnote">'+note+'</div><div class="stack">'+action+(recordRace?act('challenge','Race Astra · '+fmt(benchmark.score),'power','secondary'):'')+act('share','Share my ghost','share','secondary')+links+'</div>';
  sheet('result',body)
 }
 
@@ -224,7 +227,7 @@ function duel(){
    demo=make(guestIndex,guest);demo.ghost=null;demo.z+=117;demo.time=.78;demo.craft=finalInvite?3:pref.craft;
  }
  if(!pref.motion)renderer.frame(demo,true,true);
- const bestLine=guest&&finalInvite?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name+' · Final rival':(guest?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name:modes[ghost.difficulty])+' · '+name+' flew '+fmt(ghost.end-(guest?ghost.from:0))+' m.';
+ const bestLine=guest&&finalInvite?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name+(astra?' · AI replay':' · Final rival'):(guest?'Level '+pad(guestIndex+1)+' · '+stages[guestIndex].course.name:modes[ghost.difficulty])+' · '+name+' flew '+fmt(ghost.end-(guest?ghost.from:0))+' m.';
  view('duel','<div class="full home duel"><div class="chrome">'+btn('home','Fly solo','pill','play')+btn('campaign','Levels','pill','flag')+'</div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="duel-details"><h1>Beat <span class="aqua">'+fmt(ghost.score)+'</span></h1><div class="brief">'+bestLine+'</div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br><span id="steerText">'+instructions()+'</span></div></div><div class="deck">'+act('ghost',guest&&finalInvite?'Race '+name:'Race ghost')+'</div></div></div>')
 }
 function start(which,sector=0,replay=false){
@@ -271,6 +274,10 @@ function paintHUD(){
  let hint=r.time<2.5?(phone()?'Tap the lane with the blue light':instructionLine()):r.time<4.62?'Blue rings score. Red walls hurt.':ready&&r.time<9?(phone()?'Tap Phase to smash through walls':'Space breaks through walls'):r.time<6.3&&r.charge?'Three rings charge Phase':'';
  if(type==='invitation')hint=r.time<3.6?(phone()?'Tap the lane with the blue light':instructionLine()):ready?(phone()?'Tap Phase to smash through walls':'Press Space to break walls'):'';
  else if(s&&s.i>0)hint=r.time<3.6?stepHint(s):ready&&s.kind==='phase'?(phone()?'Tap Phase now':'Press Space for Phase'):'';
+ if(ready&&r.time>=3.6&&(r.phaseUses===0||s?.kind==='rival'||type==='invitation')){
+   hint=phone()?'Tap Phase for 2× ring points':'Space for 2× ring points';
+ }
+ if(boost&&s)hint='Phase · 2× points · Smash walls';
  if(r.splits){
    const mark=r.splits.findIndex(z=>r.z>=z&&r.z-z<r.velocity*.95);
    if(mark>=0)hint=mark?'Final sprint':'Sector 2 of 3';
@@ -328,7 +335,7 @@ async function copy(native){
  let input=$('link'),url=input.value;
  try{if(native)await navigator.share({title:'FLINCH',text:'I made it '+km(courseDist(race))+' in FLINCH and scored '+fmt(race.pts)+'. Race my ghost!',url});else{await navigator.clipboard.writeText(url);notice('Race link copied')}}catch(e){if(e.name==='AbortError')return;input.focus();input.select();try{if(document.execCommand('copy'))return notice('Race link copied')}catch{}notice('Select the link to copy it')}
 }
-const actions={campaign,quick,hangar,camera:toggleCamera,film:cinema,bot(){guest=null;ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>guest?launch(guestIndex,guest):start('ghost'),again:()=>race.mission?launch(race.mission.i,type==='invitation'?guest:null):start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
+const actions={campaign,challenge(){location.assign('?astra')},quick,hangar,camera:toggleCamera,film:cinema,bot(){guest=null;ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>guest?launch(guestIndex,guest):start('ghost'),again:()=>race.mission?launch(race.mission.i,type==='invitation'?guest:null):start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
  phase(){if(!race.activate()&&race.warp<=0)notice('Collect three blue rings to charge Phase')},
  sound(){pref.sound=!pref.sound;save();home();if(pref.sound)synth.click()},
  async full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();settings()}catch{notice('Full screen isn’t available here')}},

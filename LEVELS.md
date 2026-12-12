@@ -1,8 +1,10 @@
 # FLINCH · Adding levels
 
-[Race Nova in the final level](https://bigal1486.github.io/flinch/?final) · [Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
+[Race the recorded AI run](https://bigal1486.github.io/flinch/?astra) · [Race Nova in the final level](https://bigal1486.github.io/flinch/?final) · [Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
 
 The final challenge lends players the Phantom and starts them against the last rival. Guest challenges leave campaign progress untouched. End the last chapter with a rival to keep that shortcut active.
+
+The Astra shortcut replays a 62,050-point run recorded through the on-screen controls in a phone-sized browser. It uses the same position samples as other shared ghosts. It stays on level 18 when you append new races. After beating Nova, players can challenge that run. No live AI service is involved.
 
 ## Racing progression
 

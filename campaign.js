@@ -167,5 +167,15 @@ function lane(x,left,width){return Math.min(1,Math.max(-1,Math.floor(3*(x-left)/
 function laneX(n,g){
  return n*4.9+(g&&Math.round(g.x/4.9)===n?g.amp*.43*Math.sin(g.phase+g.z*.018):0)
 }
-Rift.Campaign={chapters,stages,make,goal,stars,fleet,sameLevelGhost,lane,laneX};
+// A recorded browser run using only the visible lane controls and Phase.
+// Keep it bound to the specific track seed, even if new levels are appended.
+const demoFlight=parse('30.deb.1bvm.4qa.gBgTgZgbgdgdgcgcgdgdMdKdJcJdbddbdddeTdIdHdHckdzc1e1dpdjdididvfzbzh1k2kOlLlelflfj2n4l4lPlHlHlgk0f1f1eodeededdQfJfIeIeoeyezfzehfdedddfigydzgzk1mbmLnKmcmemfmKnHoXm0n0n1nLjKfJgefhfhfgg0f3f4gUfIgHfHfbhfffffhLfIgHeZifffgffwg0g0k1o2nMpKo0n2pkpgpgoRpHoHo1o4p4h4hPhKhJhbhfgfifgNiKhJgpi1g1hrihhhiegLiKgJpJqpp1pjrgqgqKpJqvr1r1pJqIrbohiihZiKkJhJjyi1i2jyifiejfiKjIiIiJkJiJjJiJj');
+function challenge(){
+ const stage=stages.find(s=>s.seed===demoFlight?.seed);
+ if(!stage||stage.len!==demoFlight.end)return;
+ const record=sameLevelGhost(stage,demoFlight);
+ if(!record)return;
+ return {...record,label:'Astra',bot:true,stage:stage.i}
+}
+Rift.Campaign={challenge,chapters,stages,make,goal,stars,fleet,sameLevelGhost,lane,laneX};
 })();

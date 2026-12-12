@@ -76,3 +76,22 @@ for(let [i,seed,z] of [[0,7301,1820],[10,7342,8620],[14,7353,11970],[17,7363,599
  assert.equal(r.z,z);assert.equal(r.won,true)
 }
 console.log('Original campaign invitations passed');
+
+const benchmark=Rift.Campaign.challenge();
+if(benchmark){
+ assert.equal(benchmark.score,62050);
+ assert.equal(benchmark.path.length,182);
+ assert.equal(benchmark.end,stages[benchmark.stage].end);
+ const race=make(benchmark.stage,benchmark);
+ assert.equal(race.ghost.label,'Astra');
+ assert.equal(race.ghost.seed,race.seed);
+ assert(Math.abs(benchmark.path.at(-1).z-race.mission.end)<50);
+ while(!race.over){
+  let g=race.list[race.i];
+  if(g)race.target=laneX(Math.round(g.x/4.9),g);
+  if(race.charge===3)race.activate();
+  race.step(1/120)
+ }
+ assert(race.won&&race.pts>benchmark.score);
+ console.log('Astra replay is beatable with normal lane controls and Phase',race.pts)
+}
