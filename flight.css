@@ -325,3 +325,11 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
  .cockpit .instruments{left:9px;right:9px;gap:6px}
  .lanePad small{font-size:8px}
 }
+
+.stage{gap:5px;min-height:97px}
+.stage small{white-space:nowrap;font-size:clamp(10px,1.05vw,12px);font-weight:600;letter-spacing:-.01em;color:#cbdaeb;line-height:1.1}
+.stage.current small{color:white}
+.stage .medals{margin-top:1px}
+.startSpeed{font:italic 800 17px/1.15 Arial;color:var(--glow);margin:10px auto 0}
+@media(max-width:790px){.stage small{font-size:clamp(9px,2.5vw,12px)}.stage{gap:4px}}
+@media(max-width:350px){.stage small{font-size:8px}.stage strong{font-size:9px}}

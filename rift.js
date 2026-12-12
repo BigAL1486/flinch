@@ -69,10 +69,16 @@ class Race {
    this.time+=dt;
    let f=clamp(this.time*2.4),d=this.difficulty;
    let boost=this.warp>0,slow=this.slow>0;
-   this.velocity=(this.mission?this.mission.speed+(this.z-this.mission.from)*.007:(126+min(12000,this.z)/191)*[1,1.23,1.47][d])*(boost?1.35:slow?.43:1)*(.65+.35*f);
+   // Cap the boost multiplier as cruise speed climbs. This keeps a full
+   // course crossing controllable on phones while still exceeding 1,000 km/h.
+   const thrust=this.splits?1.35-.006*Math.min(18,this.mission.i):1.35;
+   this.velocity=(this.mission?this.mission.speed+(this.z-this.mission.from)*.007:(126+min(12000,this.z)/191)*[1,1.23,1.47][d])*(boost?thrust:slow?.43:1)*(.65+.35*f);
+   const previousZ=this.z;
    this.z=min(this.mission?.end??finish,this.z+this.velocity*dt);
+   if(this.splits)for(const z of this.splits)if(this.z>=z&&previousZ<z)this.event('split');
    let prev=this.x;
-   this.x+=(this.target-this.x)*(1-exp(-dt*13));this.vx=mix(this.vx,(this.x-prev)/max(.002,dt),1-exp(-17*dt));
+   const steering=this.splits?(boost?26:14+.19*Math.min(this.mission.i,18)):13;
+   this.x+=(this.target-this.x)*(1-exp(-dt*steering));this.vx=mix(this.vx,(this.x-prev)/max(.002,dt),1-exp(-17*dt));
    this.roll=mix(this.roll,clamp(this.vx*.024,-.79,.79),1-exp(-10*dt));
    for(let n of ['warp','hit','pulse','slow','flash','port','flick','newSector'])this[n]=max(0,this[n]-dt);
    if(this.time>=this.nextTime){let Z=round(this.z);this.record.push(codec[round((this.x+7)*63/14)]+codec[clamp(Z-this.saved,0,63)]);this.saved=Z;this.nextTime+=tick}
@@ -129,9 +135,10 @@ class View {
  constructor(r,w,h,calm=false,menu=false){
    let a=this.p=r.z,s=this.s=calm?0:1;
    this.w=w;this.h=h;this.m=min(w,h);this.t=r.time;
-   this.first=!!r.pov&&!menu; this.x0=center(a)+r.x*(this.first?.965:menu?.84:w<h?.518:.43);this.y0=height(a);
-   this.aim=slope(a+15);this.tilt=0;
-   this.bank=s*(-r.roll*.157+.177*(slope(a+68)-this.aim)+r.hit*.037*sin(this.t*69));
+   this.bend=r.mission?.bend??1;this.shift=r.mission?.shift??0;
+   this.first=!!r.pov&&!menu; this.x0=this.bend*center(a+this.shift)+r.x*(this.first?.965:menu?.84:w<h?.518:.43);this.y0=height(a);
+   this.aim=this.bend*slope(a+this.shift+15);this.tilt=0;
+   this.bank=s*(-r.roll*.157+.177*(this.bend*slope(a+this.shift+68)-this.aim)+r.hit*.037*sin(this.t*69));
    this.c=cos(this.bank);this.b=sin(this.bank);
    this.f=min(h*(this.first?.865:1.064),w*1.51)*(1-.129*s*min(r.warp,1));
    this.eye=this.first?6:17;this.elev=this.first?2.62:1.82+(menu?(w<h*1.2?.16:.205):.294)*h*this.eye/this.f;
@@ -139,7 +146,7 @@ class View {
  }
  at(x,y,z) {
    let delta=z-this.p,D=max(1.75,delta+this.eye),s=this.f/D;
-   let X=s*(x+center(z)-this.x0-this.aim*delta);
+   let X=s*(x+this.bend*center(z+this.shift)-this.x0-this.aim*delta);
    let Y=s*(this.y0+this.elev-y-height(z)+this.tilt*delta);
    return [this.ox+X*this.c-Y*this.b,this.oy+Y*this.c+X*this.b,s,.69-1.68/D];
  }

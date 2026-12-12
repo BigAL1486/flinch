@@ -83,6 +83,34 @@ class Velocity{
    }
    c.restore()
  }
+ timing(c,v,r,z,final){
+   let p=v.at(0,0,z),u=p[2],color=final?'#ffbe58':'#72fcff';
+   if(u<1)return;
+   const point=(x,y)=>[u*x,-u*y];
+   c.save();c.translate(p[0],p[1]);c.rotate(v.bank);
+   const edge=(a,b,size,col)=>line(c,point(...a),point(...b),u*size,col);
+   for(let side of [-1,1]){
+     const x=side*9.16;
+     edge([x,0],[x,10.22],.86,'#081222');
+     edge([x-.21*side,.35],[x-.21*side,10.1],.15,'#9bb6c6');
+     edge([x,.27],[x,9.01],.094,color);
+     edge([x,5],[x-side*3.71,9.47],.41,'#0a121f');
+     edge([x,5],[x-side*3.72,9.47],.086,color);
+     flare(c,x*u,-10.46*u,1.04*u,color,.91);
+   }
+   edge([-9.62,9.65],[9.62,9.65],2.42,'#101625');
+   edge([-9.62,10.84],[9.62,10.84],.13,'#90909a');
+   edge([-9.62,8.51],[9.62,8.51],.11,color);
+   edge([-8.21,.037],[8.21,.037],.132,color);
+   for(let side of [-1,1])for(let j=0;j<4;j++){
+    let x=side*(8.78-j*.86);
+    edge([x,10.41],[x-.57*side,9.66],.23,color);
+    edge([x-.57*side,9.66],[x,8.91],.23,color);
+   }
+   c.font='italic 900 '+1.44*u+'px Arial';c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
+   c.fillText(final?'FINAL SPRINT':'SECTOR 02',0,-9.53*u,10.5*u);
+   c.restore()
+ }
  wall(c,v,r,z,lo,hi,salt){
    if(hi-lo<.16)return;
    let Y=4.46+.25*sin(salt),b=v.at(lo,0,z),l=b[2],a=(x,y,d=0)=>v.at(x,y,z+d),col=r.warp>0?'#ff51eb':bad;
@@ -188,7 +216,9 @@ class Velocity{
   }
   c.restore();
   let items=[];
-  for(let j=floor(r.z/750)+1;j*750<r.z+200;j++)if(j*750%distance!==0&&(!r.mission||j*750<r.mission.end-130))items.push([j*750,0]);
+  if(r.splits){
+    r.splits.forEach((z,j)=>{if(z>r.z&&z<r.z+240)items.push([z,3+j])})
+  }else for(let j=floor(r.z/750)+1;j*750<r.z+200;j++)if(j*750%distance!==0&&(!r.mission||j*750<r.mission.end-130))items.push([j*750,0]);
   let portal=r.mission?.end??(k+1)*distance;
   if(portal-r.z<219)items.push([portal,2]);
   for(let j=r.i;j<r.list.length;j++){
@@ -197,7 +227,7 @@ class Velocity{
   items.sort((a,b)=>b[0]-a[0]);
   for(let [z,type,g]of items){
     c.save();c.globalAlpha=clamp((242-z+r.z)/62);
-    if(type===1)this.gate(c,v,r,g);else this.arch(c,v,r,z,type===2);
+    if(type>=3)this.timing(c,v,r,z,type===4);else if(type===1)this.gate(c,v,r,g);else this.arch(c,v,r,z,type===2);
     c.restore()
   }
   if(!calm)this.motes(c,v,r);

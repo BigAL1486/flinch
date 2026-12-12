@@ -8,8 +8,7 @@ const props={
  ice:['floes',[[0,0,758,479],[761,0,775,480]]],
  caldera:['floes',[[0,490,706,516],[709,519,827,487]]],
  harbour:['dock',[[0,0,752,480],[759,0,777,483],[0,486,752,511],[760,520,776,473]]],
- arch:['causeway',[[3,8,615,584],[636,3,617,586],[0,630,620,575],[631,625,622,586]]],
- sky:['flyby',[[3,69,882,344],[1010,0,382,467],[0,473,824,529],[990,477,390,534]]]
+ arch:['causeway',[[3,8,615,584],[636,3,617,586],[0,630,620,575],[631,625,622,586]]]
 };
 class Scenery{
  constructor(images){this.im=images}
@@ -26,7 +25,7 @@ class Scenery{
  }
  background(c,v,r,menu){
   const k=r.sector,D=r.course||levels[k],key=D.theme,w=v.w,h=v.h,m=v.m;
-  const sky=this.im[D.sky],mobile=w<h*1.09,ry=v.p%3000;
+  const sky=this.im[D.sky],mobile=w<h*1.09,ry=v.p-(r.mission?.from??k*3000);
   let viewH=h*(key==='ice'?.715:key==='polar'?.8:key==='canyon'?.782:mobile?.778:.804),viewW=max(w*1.17,viewH*sky.width/sky.height);
   let offset=(key==='islands'?(mobile?.115*sin(ry*.0024+1.88):-.016):0);
   if(mobile&&key==='canyon')offset=.165*Math.sin(.002*ry-1.26);
@@ -61,14 +60,6 @@ class Scenery{
      line(c,[x,y],[x+h*.002*cos(i),y+h*.006*(u-.4)],1.15,'#ffcc7aba')
     } c.restore()
   }
-  if(key==='islands'&&v.s){
-   c.save();c.strokeStyle='#091c26d5';
-   for(let i=0;i<17;i++){
-    let t=r.time*.085+i*.016,sz=h*(.004+.006*(1+cos(i))*.5),x=(.03+(t%1)*.94)*w,y=h*(.207+.069*sin(i*8+t*4))+.03*w*sin(v.bank);
-    let f=.6*sz*sin(i*23.7+r.time*5.5);
-    c.beginPath();c.moveTo(x-sz,y-f);c.quadraticCurveTo(x-.3*sz,y-.35*sz,x,y);c.quadraticCurveTo(x+.3*sz,y-.35*sz,x+sz,y-f);c.lineWidth=max(.62,sz*.19);c.stroke()
-   }c.restore()
-  }
   if(key==='polar'){
     // Delicate auroral bands and a sweeping harbor light.
     c.save();c.globalCompositeOperation='lighter';
@@ -101,8 +92,7 @@ class Scenery{
     let region=floor(rand()*props[surface][1].length);
     const vary=rand(),lateral=(1+cos(j*2+s))*.5;
     let size=(city?97:64)*(.53+vary*.95),x=s*(size*.58+19+((city?34:66)*lateral)+rand()*25);
-    if(warm&&s>0&&z>820&&z<1270)continue;
-    if(s===-1&&warm&&z>2150&&z<2480)continue;
+    if(city)region=1+Math.floor(rand()*2);
     if(key==='ice'&&region===0)size*=.53;
     let fade=(1-soft((d-371)/481))*(.995-.23*soft(d/478));
     if(key==='polar'){size*=.65;fade*=.49}
@@ -115,85 +105,37 @@ class Scenery{
    halo(c,v.ox,v.oy,h*.96,light?'#a1d7fc':'#9971b8',.135,.102);
    c.restore()
   }
-  let base=k*3000;
-  if(key==='islands'||key==='harbour'){
-    for(let n of key==='islands'?[294,2150]:[908,2180]){
-     let dz=n-ry,z=v.p+dz*1.34;
-     if(dz>0&&dz<650){
-      let y=14+dz*.063,x=clamp(-v.aim*.3*dz,-31,31)+4*sin(n)+dz*.025;
-      this.stamp(c,v,'sky',0,x,y,z,54,{opacity:soft((640-dz)*.005),rotate:.05*sin(n)});
-      if(dz<171){
-       c.save();c.globalCompositeOperation='lighter';
-       for(let s of [-1,1]){let g=v.at(x+s*3.45,y+8.2,z);flare(c,g[0],g[1],g[2]*2.5,'#ffdcad',.88)}
-       c.restore()
-      }
-     }
-    }
-  }
-  if(warm){
-    for(let [at,s] of [[1110,1],[2350,-1]]){
-      let d=at-ry,u=clamp((418-d)/441);
-      if(d>0&&d<418){
-       let jump=sin(PI*u*.82),X=s*(32+7*cos(u*PI));
-       this.stamp(c,v,'sky',2,X,-4.7,base+at,32,{opacity:soft(u*6),flip:-s,squash:.22+jump,reflect:.47})
-      }
-    }
-  }
-  if(key==='canyon'){
-    for(let j=0;j<11;j++){
-      let z=base+428+j*202,d=z-v.p;
-      if(d<0||d>1380)continue;
-      let s=j%2?1:-1;
-      this.stamp(c,v,'sky',1,s*(42+21*cos(j*5))+8*sin(r.time*.26),23+9*(1+cos(j*151))+sin(r.time)*1.8,z,24,{opacity:.97*soft((1380-d)/606),rotate:.04*sin(r.time*.61+j)})
-    }
-  }
-  if(key==='ice'){
-    for(let j=0;j<18;j++){
-      let z=base+146+j*186,d=z-v.p,s=j%2?1:-1;
-      if(d<0||d>1000)continue;
-      this.stamp(c,v,'sky',1,s*(48+27*cos(j*.65))+8*sin(r.time*.2),20+15*(1+cos(j*19))+sin(r.time)*1.5,z,19,{opacity:soft((1000-d)/430),rotate:.042*sin(r.time*.7+j)})
-    }
-    for(let at of [270,1210,2170,2810]){
-      let z=at+base,d=z-v.p;if(d<0||d>427)continue;
-      c.save();c.globalAlpha=soft((420-d)/204);
-      for(let i=0;i<2;i++){
-       let Z=z+i*11;
-       for(let j=-13;j<13;j++){
-        let cord=x=>v.at(x,21+x*x*.00045,Z);
-        line(c,cord(j*13),cord(j*13+13),.062*v.at(0,0,Z)[2],'#22212b');
-       }
-       for(let j=-3;j<=3;j++){
-        let x=49*j+(i?1:-1)*(r.time*6.45%49)+i*11;
-        this.stamp(c,v,'sky',3,x,12.9+x*x*.00045,Z,6,{opacity:soft((420-d)/207),rotate:.03*sin(r.time*1.22)})
-       }
-      }c.restore()
-    }
-  }
-  if(key==='polar'){
-    for(let [at,s] of [[636,1],[1870,-1]]){
-      let d=at-ry,u=clamp((400-d)/407);
-      if(d>0&&d<400)this.stamp(c,v,'sky',2,s*(32+cos(u*PI)*8),-4.7,base+at,33,{opacity:.71*soft(u*5),flip:-s,squash:.24+sin(PI*u*.82),reflect:.62});
-    }
-  }
+  // Span the full route. Keep each structure fixed in the landscape as the
+  // pilot crosses a 3 km boundary, including scenery behind the camera.
+  const base=v.p-ry;
+  const length=r.mission?.len||3000;
+  const shift=(r.mission?.j||0)*49;
   const shape={islands:0,ice:1,polar:1,canyon:2,caldera:3}[key];
-  if(shape!==undefined){
-    const gates=key==='canyon'?[220,794,1098,1776,2399]:[236,976,1890,2552];
-    for(let j=gates.length-1;j>=0;j--){
-      let d=gates[j]-ry+((r.mission?.j||0)*49),z=v.p+d;
+  for(let block=floor((ry+600)/3000);block>=max(0,floor((ry-195)/3000));block--){
+   const start=block*3000;
+   if(shape!==undefined){
+    const arches=key==='canyon'?[220,794,1098,1776,2399]:[236,976,1890,2552];
+    for(let j=arches.length-1;j>=0;j--){
+      const at=arches[j]+start+shift+(block?63*sin(31*block+j*4):0);
+      if(at>length-170||D.spans.some(b=>abs(start+b-at)<145))continue;
+      let d=at-ry,z=base+at;
       if(d>439||d<4-v.eye)continue;
-      let scale=(shape===0?75:shape===1?69:59)*(1+.19*Math.sin(8*j));
-      let fade=soft((439-d)/208)*(key==='polar'?.57:1);
+      let scale=(shape===0?75:shape===1?69:59)*(1+.13*sin(8*j+block*7));
+      let fade=soft((439-d)/208)*(key==='polar'?.65:1);
       if(!v.closest||abs(d)<abs(v.p-v.closest))v.closest=z;
-      let flip=j%2===0?1:-1;
+      let flip=(j+block)%2===0?1:-1;
       for(let depth of [7,3,0]){
-        this.stamp(c,v,'arch',shape,0,-5.3,z+depth,scale+depth*.32,{flip,opacity:fade*(depth?.57:1),reflect:depth?0:.53,squash:.83+.12*sin(j*19)});
+        this.stamp(c,v,'arch',shape,0,-5.3,z+depth,scale+depth*.32,{flip,opacity:fade*(depth?.57:1),reflect:depth?0:.53,squash:.83+.12*sin(j*19+block)});
       }
     }
-  }
-  for(let a of D.spans){
-   let z=a+base;if(z>v.p-185&&z<v.p+594){
-    if(!v.closest||abs(v.p-z)<abs(v.p-v.closest))v.closest=z;
-    this.bridge(c,v,z,D)
+   }
+   for(let a of D.spans){
+    let at=start+a;
+    if(at>length-160)continue;
+    let z=at+base;if(z>v.p-185&&z<v.p+594){
+     if(!v.closest||abs(v.p-z)<abs(v.p-v.closest))v.closest=z;
+     this.bridge(c,v,z,D)
+    }
    }
   }
  }
@@ -259,5 +201,5 @@ class Scenery{
  }
 }
 Rift.Scenery=Scenery;
-Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','flyby','causeway'])];
+Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','causeway'])];
 })();

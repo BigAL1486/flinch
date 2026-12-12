@@ -4,7 +4,7 @@
 const sceneCode=`
 float sat(float a){return clamp(a,0.0,1.0);}
 float sq(float a){return a*a;}
-float path(float z){return 15.0*sin(z*.0084)+6.8*sin(z*.014+2.3)+2.2*cos(z*.026);}
+float path(float z){float a=z+pathOffset;return pathScale*(15.0*sin(a*.0084)+6.8*sin(a*.014+2.3)+2.2*cos(a*.026));}
 float glow(float x){return 1.0/(1.0+x*x);}
 vec3 asphalt(float x,float z,float d){
  float u=(x+8.42)*.05938,v=z*.055;
@@ -93,7 +93,7 @@ vec3 trace(float i,float j){
  float lensV=1.0-.19*(sq(u-.5)+sq(v-.5));
  return color*lensV;
 }`;
-const labels='W H f ox oy co si p x0 aim elev eye tm pilot boost night cold rd gn bl gateZ gateX wall spanZ'.split(' ');
+const labels='W H f ox oy co si p x0 aim elev eye tm pilot boost night cold rd gn bl gateZ gateX wall spanZ pathScale pathOffset'.split(' ');
 const vert='attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
 const frag='precision highp float;uniform sampler2D viewMap,grainMap;uniform float '+labels.join(',')+';\n'+`
 vec3 rgb(float a,float b,float c){return vec3(a,b,c);}
@@ -132,7 +132,7 @@ class Water{
  }
  finish(v,r,atlas){
   const {w,h}=v,def=r.course||Rift.levels[r.sector],gt=r.list[r.i],color=parseInt(def.color.slice(1),16),city=def.theme==='harbour',burn=def.theme==='caldera';
-  let vals=[w,h,v.f,v.ox,v.oy,v.c,v.b,v.p,v.x0,v.aim,v.elev,v.eye,r.time,r.x,r.warp,city?1:burn?.72:def.theme==='polar'?.69:0,(def.theme==='ice'||def.theme==='polar')?1:0,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,gt?gt.z:1e6,gt?Rift.gateX(gt,r.z):0,gt&&!gt.open?1:0,v.closest??1e6];
+  let vals=[w,h,v.f,v.ox,v.oy,v.c,v.b,v.p,v.x0,v.aim,v.elev,v.eye,r.time,r.x,r.warp,city?1:burn?.72:def.theme==='polar'?.69:0,(def.theme==='ice'||def.theme==='polar')?1:0,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,gt?gt.z:1e6,gt?Rift.gateX(gt,r.z):0,gt&&!gt.open?1:0,v.closest??1e6,v.bend,v.shift];
   let g=this.gl;
   if(g){
    g.viewport(0,0,w,h);
