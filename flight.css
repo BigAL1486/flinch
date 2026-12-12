@@ -176,3 +176,16 @@ input{width:100%;font-size:16px;background:#020a16b0;border:1px solid var(--line
  .duel{background:linear-gradient(180deg,#01081ad9,#01081a22 26%,transparent 43%,transparent 59%,#010612d9 74%,#010615)}
 }
 @media(max-height:490px){.duel .brand{width:59%}.duel .brief{margin:6px auto;font-size:14px}.duel h1{font-size:31px;margin:2.4vh 0 0}.duel .hook{font-size:14px}}
+
+.pill.explore{background:linear-gradient(110deg,#022c3deb,#01202bde);border:1px solid #78fff7aa;color:#adfff8;white-space:nowrap}
+@media(max-width:610px){
+ .travel button{font-size:0;gap:0;padding:0;width:39px;min-width:39px}
+ .home .explore{font-size:10px;padding:0 10px;gap:6px}
+ .home .explore svg{width:17px}
+ .home .chrome .row{gap:6px}
+}
+@media(max-width:365px){
+ .home .chrome .icon,.travel button{min-width:34px;width:34px;height:38px}
+ .home .chrome .row{gap:4px}
+ .home .explore{letter-spacing:.06em;height:38px}
+}

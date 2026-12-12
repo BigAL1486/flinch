@@ -6,6 +6,7 @@ const $=id=>document.getElementById(id),hud=$('hud'),bg=$('bg'),fx=$('fx'),image
 const count=worlds.length,pad=n=>String(n).padStart(2,'0'),total=(finish/1000)+' km',splits=worlds.slice(1).map((_,i)=>'<b style="left:'+((i+1)*100/count)+'%"></b>').join('');
 let film;
 const syms={
+ globe:'<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4 6h16M4 18h16"/>',
  camera:'<path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/>',
  play:'<path d="M6 3 21 12 6 21Z" fill="currentColor"/>',
  mute:'<path d="M2 9h5l5-5v16l-5-5H2ZM16 9l6 6m0-6-6 6"/>',
@@ -85,11 +86,12 @@ function resetDemo(){
  demo=new Race(11119,0,null,0);demo.z=111;demo.time=.9;demo.x=.4;demo.target=0;menuTime=0;
 }
 const instructions=()=>touch?'Slide left and right to steer.':'Move your mouse or use A and D.';
+const explore='<a class="pill explore" href="world.html">'+icon('globe')+'Free flight</a>';
 function home(){
  stop();if(!demo)resetDemo();
  if(ghost){try{history.replaceState(null,'',location.pathname)}catch{}ghost=null}
  difficulty=pref.diff;
- view('home','<div class="full home"><div class="chrome">'+btn('records',pref.far?km(pref.far):'Records','pill','records')+'<div class="row">'+circ('help','help','How to fly')+circ('sound',pref.sound?'sound':'mute',pref.sound?'Mute':'Enable sound')+circ('settings','settings','Settings')+'</div></div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>Survive all '+count+' worlds.</div><div class="deck"><div class="switcher" aria-label="Difficulty">'+modes.map((s,i)=>'<button data-do="mode'+i+'" aria-pressed="'+(difficulty===i)+'">'+s+'</button>').join('')+'</div>'+act('run','Race now')+'<div class="steps">'+btn('sectors','Worlds','','flag')+btn('bot','Beat the bot','','power')+btn('daily','Daily','','calendar')+'</div></div></div><div class="preview"><span class="tiny">'+total+' &nbsp; / &nbsp; '+count+' worlds</span><span class="display" id="preview">'+worlds[demo.sector]+'</span></div></div>')
+ view('home','<div class="full home"><div class="chrome"><div class="row travel">'+explore+btn('records',pref.far?km(pref.far):'Records','pill','records','Records')+'</div><div class="row">'+circ('help','help','How to fly')+circ('sound',pref.sound?'sound':'mute',pref.sound?'Mute':'Enable sound')+circ('settings','settings','Settings')+'</div></div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>Survive all '+count+' worlds.</div><div class="deck"><div class="switcher" aria-label="Difficulty">'+modes.map((s,i)=>'<button data-do="mode'+i+'" aria-pressed="'+(difficulty===i)+'">'+s+'</button>').join('')+'</div>'+act('run','Race now')+'<div class="steps">'+btn('sectors','Worlds','','flag')+btn('bot','Beat the bot','','power')+btn('daily','Daily','','calendar')+'</div></div></div><div class="preview"><span class="tiny">'+total+' &nbsp; / &nbsp; '+count+' worlds</span><span class="display" id="preview">'+worlds[demo.sector]+'</span></div></div>')
 }
 function help(){
  sheet('help',tag('Pilot briefing')+'<h1>How to fly</h1><div class="stack">'+[
@@ -110,7 +112,10 @@ function records(){
  sheet('records',tag('Local flight log')+'<h1>Records</h1><div class="grid">'+stat('Farthest',km(pref.far))+stat('Streak',pref.combo)+stat('Finishes',pref.clears)+'</div>'+modes.map((m,i)=>'<div class="toggle"><span>'+m+'</span><b class="aqua">'+fmt(pref.best[i])+' PTS</b></div>').join('')+'<p class="lead">'+pref.races+' runs saved on this device.</p>'+act('run','Race now'))
 }
 function sectors(){
- sheet('sectors',tag('Training routes')+'<h1>Worlds</h1><p class="lead">Reach a world to unlock starts there. Race from the first world to set records and send ghosts.</p>'+worlds.map((t,i)=>'<button data-do="sector'+i+'" class="course" style="--bgimg:url('+skies[i]+'.webp)" '+(i>pref.open?'disabled':'')+'><span><b>'+pad(i+1)+' &nbsp; '+(i*distance/1000)+' km</b><strong class="display">'+t+'</strong></span>'+icon(i>pref.open?'lock':'play')+'</button>').join('')+btn('home','Back'))
+ let lit=0;
+ try{lit=Number(localStorage.getItem('flinch.orbit.1'))||0}catch{}
+ const locked=i=>i>pref.open&&(i>=4||((lit>>(i*3))&7)!==7);
+ sheet('sectors',tag('Training routes')+'<h1>Worlds</h1><p class="lead">Reach a world in a race or light its three beacons in Free Flight to start there. Start at the first island to set records and send ghosts.</p>'+worlds.map((t,i)=>'<button data-do="sector'+i+'" class="course" style="--bgimg:url('+skies[i]+'.webp)" '+(locked(i)?'disabled':'')+'><span><b>'+pad(i+1)+' &nbsp; '+(i*distance/1000)+' km</b><strong class="display">'+t+'</strong></span>'+icon(locked(i)?'lock':'play')+'</button>').join('')+'<div class="row">'+explore+btn('home','Back')+'</div>')
 }
 function daily(){
  let k=today()%count;
@@ -119,8 +124,8 @@ function daily(){
 function duel(){
  resetDemo();menuTime=1;
  const name=ghost.bot?'The bot':'Your rival';
- const bestLine=name+' flew '+fmt(ghost.end)+' m. Race '+(ghost.bot?'its':'their')+' ghost.';
- view('duel','<div class="full home duel"><div class="chrome">'+btn('home','Fly solo','pill','play')+'<div class="pill">'+modes[ghost.difficulty]+'</div></div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="duel-details"><h1>Beat <span class="aqua">'+fmt(ghost.score)+'</span></h1><div class="brief">'+bestLine+'</div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>'+instructions()+'</div></div><div class="deck">'+act('ghost','Race ghost')+'</div></div></div>')
+ const bestLine=modes[ghost.difficulty]+' · '+name+' flew '+fmt(ghost.end)+' m. Race '+(ghost.bot?'its':'their')+' ghost.';
+ view('duel','<div class="full home duel"><div class="chrome">'+btn('home','Fly solo','pill','play')+explore+'</div><div class="homebody"><div class="brand"><img src="mark.svg" alt="FLINCH"><div class="strap">Rift Racer</div></div><div class="duel-details"><h1>Beat <span class="aqua">'+fmt(ghost.score)+'</span></h1><div class="brief">'+bestLine+'</div><div class="hook">Fly through <span class="aqua">blue rings.</span> Dodge <i>red walls.</i><br>'+instructions()+'</div></div><div class="deck">'+act('ghost','Race ghost')+'</div></div></div>')
 }
 function start(which,sector=0,replay=false){
  stop();type=which;practicing=sector;
@@ -287,7 +292,7 @@ function tick(t){
    }
    race.cueAt=local;
    scoreSound(race);race.events.splice(0).forEach(message);
-   if(race.sector>pref.open){pref.open=race.sector;save()}
+   if(!practicing&&race.sector>pref.open){pref.open=race.sector;save()}
   }
   paintHUD();
   renderer.frame(race,false,!pref.motion);
@@ -320,7 +325,7 @@ async function load(){
  $('load').max=Rift.art.length;await Promise.all(Rift.art.map(fetchArt));
  renderer=new Velocity(bg,fx,images);resize();resetDemo();menuTime=1;previous=performance.now();
  renderer.frame(demo,true,!pref.motion);
- if(ghost)duel();else home();requestAnimationFrame(tick)
+ if(ghost)duel();else if(new URLSearchParams(location.search).has('routes'))sectors();else home();requestAnimationFrame(tick)
 }
 load().catch(err=>{console.error(err);sheet('error',tag('Launch interrupted')+'<h2>Couldn’t load the course</h2><p class="lead">Check your connection and try again.</p>'+act('reload','Try again','retry'),'')});
 })();
