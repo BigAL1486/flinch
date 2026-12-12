@@ -5,7 +5,7 @@ const {View,Scenery,Pilot,clamp,mix,soft,skies,mood,ring,bad,gold,distance,finis
 class Velocity{
  constructor(bg,over,images,aux=(w,h)=>{let b=document.createElement('canvas');b.width=w;b.height=h;return b}){
   this.bg=bg;this.over=over;this.c=over.getContext('2d');this.im=images;
-  this.lens=new Rift.Water(bg,images,aux);this.land=new Scenery(images);this.pilot=new Pilot(images,aux);
+  this.lens=new Rift.Water(bg,images,aux);this.land=new Scenery(images);this.land.relief=this.lens.relief;this.pilot=new Pilot(images,aux);
   let random=rng(1149);this.dust=Array.from({length:360},()=>[random(),random(),random(),random(),random()]);
  }
  runway(c,v,r){
@@ -367,13 +367,23 @@ class Velocity{
      }
    } c.restore()
   }
-  if(!v.first)this.pilot.paint(c,r,p[0],p[1],width,t,false,calm);
+  if(!v.first)this.pilot.paint(c,r,p[0],p[1],width,t,false,calm,v);
   else{
    c.save();
-   let W=w*1.045,H=clamp(W*.5,h*.733,h*.96);
+   let W=max(w*1.045,min(h*1.18,w*1.47)),H=clamp(W*.5,h*.74,h*.96);
    c.translate(.5*w,h+v.s*h*(.012+.006*sin(r.time*24)));
    c.rotate(-v.s*r.roll*.038);
    c.drawImage(this.im.canopy,-W*.5,-H,W,H);
+   c.save();c.globalCompositeOperation='screen';
+   for(let side of [-1,1]){
+     let fall=clamp(.35+.19*cos(r.z*.056+side)+.24*v.wx.intensity);
+     halo(c,W*.39*side,-H*.104,.213*W,fog,fall*.57,.26);
+     // Ambient sky light along the two curved edges of the windscreen.
+     c.beginPath();c.moveTo(w*.48*side,0);
+     c.quadraticCurveTo(w*.435*side,-h*.36,w*.582*side,-h*.68);
+     c.strokeStyle=fog+'32';c.lineWidth=m*.003;c.stroke()
+   }
+   c.restore();
    c.save();c.translate(-W*.117,-H*.093);c.rotate(-v.bank-r.roll*.23);
    let q=min(w,h)*.026;
    line(c,[-q,-q*.1],[q,-q*.1],q*.069,'#abfff5');c.restore();

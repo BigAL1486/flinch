@@ -56,7 +56,7 @@ function wallNode(v,z,s,wx){
  const x=s*(14.9+1.5*varn+4*(1+cos(.028*d+1.5*s))+16*(1-lip));
  const incline=s*(.063+varn*.073);
  // Use a fixed texture scale in metres. Vary the silhouette without bending strata.
- return {x,y,z,foot:v.at(x,-5.25,z),top:v.at(x+incline*(y+5.25),y,z),uv:v.at(x+incline*(kind===2?55:47),kind===2?49.75:41.75,z)}
+ return {x,y,z,incline,foot:v.at(x,-5.25,z),top:v.at(x+incline*(y+5.25),y,z),uv:v.at(x+incline*(kind===2?55:47),kind===2?49.75:41.75,z)}
 }
 function crags(c,v,wx,bank,s){
  const {x,y,z,foot:a,top:p}=bank,f=wallNode(v,z+8,s,wx),q=f.top,b=f.foot;
@@ -67,6 +67,11 @@ function crags(c,v,wx,bank,s){
  const V=7+floor(k/2)*627;
  const fade=1-soft((d-74)/194);
  const light=clamp((s*(f.x-x)*.044+.092*s)+.084,0,.38);
+ if(v.sun&&v.sun[0]>=min(p[0],q[0])&&v.sun[0]<=max(p[0],q[0])&&v.sun[1]>min(p[1],q[1]))v.light*=1-.95*fade;
+ if(this.relief){
+   this.relief.strip(bank,f,s,U,V,lane<6?w/6:-w/6,h,light,k,m);
+   return
+ }
  c.save();c.globalAlpha=fade;
  if(y<-4.8||f.y<-4.8){
   poly(c,[a,p,q,b],['#2c4535','#93bcd2','#b15e38','#281a22'][k])
@@ -84,7 +89,24 @@ function crags(c,v,wx,bank,s){
   }
   rim.push(q,b);
   c.beginPath();c.moveTo(a[0],a[1]);for(let j=1;j<rim.length;j++)c.lineTo(...rim[j].slice(0,2));c.closePath();c.clip();
-  facet(c,bank.uv,f.uv,a,b,this.im.ledges,U,V,lane<6?w/6:-w/6,h);
+  // The software path subdivides near faces in both directions to keep
+  // perspective error small without a second graphics context.
+  const cols=d<30?4:d<64?2:1,rows=d<28?10:d<57?6:d<96?3:2;
+  const span=lane<6?w/6:-w/6;
+  const edge=(u,t)=>{
+    const depth0=1/a[2],depth1=1/b[2],f1=u*depth1/((1-u)*depth0+u*depth1);
+    return [0,1].map(i=>(1-f1)*(bank.uv[i]*(1-t)+a[i]*t)+f1*(f.uv[i]*(1-t)+b[i]*t))
+  };
+  for(let i=cols-1;i>=0;i--){
+   const l=i/cols,r=(i+1)/cols;
+   let P=edge(l,0),Q=edge(r,0);
+   for(let j=0;j<rows;j++){
+     const A=edge(l,(j+1)/rows),B=edge(r,(j+1)/rows);
+     if(max(A[1],B[1])>=0&&min(P[1],Q[1])<v.h&&min(A[0],B[0],P[0],Q[0])<v.w&&max(A[0],B[0],P[0],Q[0])>0)
+       facet(c,P,Q,A,B,this.im.ledges,U+span*l,V+h*j/rows,span/cols,h/rows);
+     P=A;Q=B
+   }
+  }
   const hue=wx.key==='polar'?'#001533':k===2?'#2c1523':'#020e20';
   c.globalAlpha*=min(.85,(wx.key==='polar'?.63:k===1?.14:.09)+light);
   poly(c,[a,p,q,b],hue);
@@ -94,7 +116,6 @@ function crags(c,v,wx,bank,s){
    c.globalAlpha=fade*.42;
    line(c,a,b,1.13*a[2],k===3?'#fa5b16':'#dafbff')
   }
-  if(v.sun&&v.sun[0]>=min(p[0],q[0])&&v.sun[0]<=max(p[0],q[0])&&v.sun[1]>min(p[1],q[1]))v.light*=1-.95*fade;
  }
  c.restore()
 }
@@ -129,15 +150,25 @@ function shore(c,v,r,land,wx){
  const {key,idx,origin}=wx,city=key==='harbour',polar=key==='polar',k=terrain[key];
  if(k===undefined&&!city)return;
  const start=floor((v.p-v.eye+1)/8);
+ const shorelines=[];
+ if(!city){
+  land.relief?.reset(v);
+  for(let i=start+35;i>=start;i--){
+    let z=i*8;
+    if(z>v.p+269||z<v.p-v.eye+1)continue;
+    for(const s of [-1,1]){
+      const node=wallNode(v,z,s,wx);
+      shorelines[(i-start)*2+(s>0?1:0)]=node;
+      crags.call(land,c,v,wx,node,s)
+    }
+  }
+  land.relief?.paint(c,key,k,v.t)
+ }
  for(let i=start+35;i>=start;i--){
   const z=i*8,d=z-v.p;
   if(d>269||d<-v.eye+1)continue;
   for(let s of [-1,1]){
-   let node;
-   if(!city){
-    node=wallNode(v,z,s,wx);
-    crags.call(land,c,v,wx,node,s)
-   }
+   const node=shorelines[(i-start)*2+(s>0?1:0)];
    // Backlit edge details break up the ridgeline. Placement is fixed in course space.
    const rand=rng(953021+Math.imul(i+1181,69069)+s*94247+idx*78876);
    let a=rand(),b=rand(),u=rand(),v1=rand();

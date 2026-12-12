@@ -76,7 +76,7 @@ function set(id) {
   });
 }
 const vs='attribute vec3 pos;attribute vec2 uv;attribute vec3 light;varying vec2 t;varying vec3 l;uniform vec2 unit;void main(){gl_Position=vec4(pos.xy*unit+vec2(-1.,1.),pos.z,1.);t=uv;l=light;}';
-const fs='precision mediump float;uniform sampler2D photo; varying vec2 t;varying vec3 l;void main(){vec4 c=texture2D(photo,t);if(c.a<0.11)discard;gl_FragColor=vec4(c.rgb*l.x+vec3(0.74,0.91,1.)*l.y+vec3(0.07,0.43,0.66)*l.z,c.a);}';
+const fs='precision mediump float;uniform sampler2D photo;uniform vec3 specular; varying vec2 t;varying vec3 l;void main(){vec4 c=texture2D(photo,t);if(c.a<0.11)discard;gl_FragColor=vec4(c.rgb*l.x+specular*l.y+vec3(0.07,0.43,0.66)*l.z,c.a);}';
 class Lens {
   constructor(canvas,images,aux,alpha=false){
     this.alpha=alpha;
@@ -91,6 +91,7 @@ class Lens {
     }
     g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));
     g.useProgram(p);this.unit=g.getUniformLocation(p,'unit');
+    this.specular=g.getUniformLocation(p,'specular');
     this.vbo=g.createBuffer();this.ibo=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,this.vbo);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,this.ibo);
     for(const [name,n,off] of [['pos',3,0],['uv',2,12],['light',3,20]]) {
       let a=g.getAttribLocation(p,name);g.enableVertexAttribArray(a);g.vertexAttribPointer(a,n,g.FLOAT,false,32,off);
@@ -147,6 +148,7 @@ class Lens {
     let item=this.prep(id);if(!item)return;
     const {xyz:t,screen:b}=item,ca=cos(p.yaw),sa=sin(p.yaw),cb=cos(p.pitch),sb=sin(p.pitch),cc=cos(p.spin),sc=sin(p.spin);
     let a=ca*cc-sa*sb*sc,j=-cb*sc,k=sa*cc+ca*sb*sc,d=ca*sc+sa*sb*cc,e=cb*cc,f=sa*sc-ca*sb*cc,g=-sa*cb,h=sb,l=ca*cb;
+    item.tint=p.tint||null;
     const water=id>=10&&id<=14,fog=water?.54*clamp((p.ms-90)/1350):0,turn=water?sin(p.time*6)*.17:0;
     for(let i=0;i<t.length;i+=8){
       let x=t[i],y=t[i+1],z=t[i+2],nx=t[i+5],ny=t[i+6],nz=t[i+7];
@@ -160,6 +162,10 @@ class Lens {
       let sun=water?sin(x*16+p.time*2+sin(y*12+p.time))*sin(y*22+sin(x*6+p.time*3))*.075:0;
       b[i+5]=(p.light+.135*key+sun)*(1-fog);
       b[i+6]=.24*rim**3+(id>=3&&id<=9?.4:.125)*gloss**25;
+      if(p.tint){
+        const sky=clamp(X*p.azimuth-Y*.43+Z*.773);
+        b[i+6]+=.074*clamp(.45-Y)+p.glint*(sky**18*.43+rim**4*.25)
+      }
       b[i+7]=fog*.62;
     }
     this.paint(item);
@@ -167,13 +173,15 @@ class Lens {
   paint(item){
     let g=this.gl;
     if(!g)return this.raster(item);
+    g.uniform3fv(this.specular,item.tint||[.74,.91,1]);
     g.bindTexture(g.TEXTURE_2D,item.tex);
     g.bufferData(g.ARRAY_BUFFER,item.screen,g.STREAM_DRAW);
     g.bufferData(g.ELEMENT_ARRAY_BUFFER,item.idx,g.STREAM_DRAW);
     g.drawElements(g.TRIANGLES,item.size??item.idx.length,g.UNSIGNED_SHORT,0);
   }
   // Portable z-buffer fallback. Same mesh data on devices without WebGL.
-  raster({screen:s,idx,tex,w,h,size=idx.length}) {
+  raster({screen:s,idx,tex,w,h,size=idx.length,tint}) {
+    const [red,green,blue]=tint||[.74,.91,1];
     let W=this.w,H=this.h,dst=this.buf.data,z=this.depth;
     for(let q=0;q<size;q+=3){
       let a=idx[q]*8,b=idx[q+1]*8,c=idx[q+2]*8;
@@ -197,9 +205,9 @@ class Lens {
           if(D<.7){
             let U=u|0,V=v|0,l=(U+w*V)*4,r=U<w-1?l+4:l,bot=V<h-1?w*4:0,fx=u-U,fy=v-V;
             let q0=(1-fx)*(1-fy)*L,q1=fx*(1-fy)*L,q2=(1-fx)*fy*L,q3=fx*fy*L;
-            dst[o]=tex[l]*q0+tex[r]*q1+tex[l+bot]*q2+tex[r+bot]*q3+.74*K+.07*F;
-            dst[o+1]=tex[l+1]*q0+tex[r+1]*q1+tex[l+1+bot]*q2+tex[r+1+bot]*q3+.91*K+.43*F;
-            dst[o+2]=tex[l+2]*q0+tex[r+2]*q1+tex[l+2+bot]*q2+tex[r+2+bot]*q3+K+.66*F;
+            dst[o]=tex[l]*q0+tex[r]*q1+tex[l+bot]*q2+tex[r+bot]*q3+red*K+.07*F;
+            dst[o+1]=tex[l+1]*q0+tex[r+1]*q1+tex[l+1+bot]*q2+tex[r+1+bot]*q3+green*K+.43*F;
+            dst[o+2]=tex[l+2]*q0+tex[r+2]*q1+tex[l+2+bot]*q2+tex[r+2+bot]*q3+blue*K+.66*F;
           }else{dst[o]=tex[t]*L;dst[o+1]=tex[t+1]*L;dst[o+2]=tex[t+2]*L}
           dst[o+3]=255;
         }

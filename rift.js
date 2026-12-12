@@ -163,14 +163,32 @@ class Pilot {
  constructor(images,aux){
    let cv=this.cv=aux(620,430);this.lens=new FlinchLens(cv,images,aux,true);this.images=images;
  }
- paint(c,r,x,y,width,t,ghost=false,calm=false){
+ paint(c,r,x,y,width,t,ghost=false,calm=false,view=null){
    let jet=r.warp>0||ghost,roll=(calm?.49:1)*r.roll;
    c.save();c.translate(x,y);c.rotate(roll*.79);
    if(ghost){c.globalAlpha=.56;c.globalCompositeOperation='lighter';c.drawImage(this.images[21],-width/2,-width/6,width,width/3)}
    else{
-     const a=this.lens;a.begin();
-     a.model(21+(r.craft||0),{x:310,y:210,r:274,yaw:-roll*.48,pitch:.055+.035*sin(t*4),spin:0,time:t,ms:0,light:1.04+(jet?.27:0),lens:.17});
-     a.finish();c.drawImage(this.cv,-width*310/548,-width*210/548,width*620/548,width*430/548);
+     const a=this.lens,wx=view?.wx,sky=wx?.key;
+     const daylight=!['harbour','polar','caldera'].includes(sky);
+     const pulse=r.gleam>0?1:r.flash>0?.5:0;
+     const tint=r.gleam>0?[1,.52,.08]:jet?[.94,.34,1]:r.flash>0?[.2,1,1]:
+       sky==='caldera'?[1,.27,.06]:sky==='harbour'?[.85,.47,.91]:sky==='islands'||sky==='canyon'?[1,.75,.39]:[.45,.84,1];
+     const exposure=daylight?.88+.093*cos(t*.91)+.038*sin(r.z*.062):.714+.106*(wx?.shock||0);
+     const glint=pulse*.5+(daylight?.53:.27);
+     a.begin();
+     a.model(21+(r.craft||0),{x:310,y:210,r:274,yaw:-roll*.48,pitch:.055+.035*sin(t*4),spin:0,time:t,ms:0,light:exposure+(jet?.21:0),lens:.17,tint,glint,azimuth:clamp((view?.sun?.[0]??x)-x,-width,width)*.37/width-.037});
+     a.finish();
+     if(view&&sky!=='canyon'){
+       const q=view.at(r.x,-1.45,r.z),strength=sky==='harbour'?.25:sky==='islands'?.18:.126;
+       c.save();c.rotate(-roll*.79);c.translate(q[0]-x,q[1]-y);c.scale(1,-.77);c.rotate(roll*.79);
+       for(let n=0;n<14;n++){
+          const y=93+n*17;let dx=.017*sin(n*33+r.z*.72);
+          c.globalAlpha=strength*(.76+.24*sin(n*43+r.z*.46));
+          c.drawImage(this.cv,0,y,620,18,width*(dx-310/548),width*(y-210)/548,width*620/548,width*18/548)
+       }
+       c.restore()
+     }
+     c.drawImage(this.cv,-width*310/548,-width*210/548,width*620/548,width*430/548);
    }
    let col=ghost?'#ffac4c':jet?'#ec52ff':(Rift.Campaign?.fleet[r.craft||0]?.flame||'#11dfff');
    c.globalCompositeOperation='lighter';

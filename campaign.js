@@ -192,12 +192,15 @@ function laneX(n,g){
 // A recorded browser run using only the visible lane controls and Phase.
 // Keep it bound to the specific track seed, even if new levels are appended.
 const demoFlight=parse('30.deb.1bvm.4qa.gBgTgZgbgdgdgcgcgdgdMdKdJcJdbddbdddeTdIdHdHckdzc1e1dpdjdididvfzbzh1k2kOlLlelflfj2n4l4lPlHlHlgk0f1f1eodeededdQfJfIeIeoeyezfzehfdedddfigydzgzk1mbmLnKmcmemfmKnHoXm0n0n1nLjKfJgefhfhfgg0f3f4gUfIgHfHfbhfffffhLfIgHeZifffgffwg0g0k1o2nMpKo0n2pkpgpgoRpHoHo1o4p4h4hPhKhJhbhfgfifgNiKhJgpi1g1hrihhhiegLiKgJpJqpp1pjrgqgqKpJqvr1r1pJqIrbohiihZiKkJhJjyi1i2jyifiejfiKjIiIiJkJiJjJiJj');
-function challenge(){
- const stage=stages.find(s=>s.seed===demoFlight?.seed);
- if(!stage||stage.len!==demoFlight.end)return;
- const record=sameLevelGhost(stage,demoFlight);
+// Recorded on the public finale with the mobile controls, using all five forks.
+const goldFlight=parse('30.deb.1qt4.4qa.gBgUgYgbgcgcgegdgdgbOdKdJdJdYddcdddcNdHdHfIiom0k1kkjililrkzlzl1k2l2l2k2i2kqkglql3lamHkHmvl1m1mokdmdlehLeIeIeJetezezf1eiedediflNmKnKlKmKoKmWldnenfmInHmnn0g0g1lmoKnOnhmhnyo4m4ptnInHoamfnfjfgzf1h2g2i2omngoun0oVpKoJnxp2p2oqngqgoMhHhHffh2h4g4g3iUhKhKhQgehfgfofpKqJpJpJqJpgpgqKqJpqq1q2qjlgigkgqNqKqir0q1q2r2qkqirgqKrJreq0j1i2q2rerfrIrJrJrJsJr');
+function challenge(hard=false){
+ const run=hard?goldFlight:demoFlight;
+ const stage=stages.find(s=>s.seed===run?.seed);
+ if(!stage||stage.len!==run.end)return;
+ const record=sameLevelGhost(stage,run);
  if(!record)return;
- return {...record,label:'Astra',bot:true,stage:stage.i}
+ return {...record,label:hard?'Astra Gold':'Astra',bot:true,stage:stage.i}
 }
 // Portable campaign snapshots. A URL fragment stays in the browser. Import
 // requires confirmation and always takes the better record for each level.

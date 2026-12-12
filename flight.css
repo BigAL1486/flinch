@@ -140,7 +140,10 @@ input{width:100%;font-size:16px;background:#020a16b0;border:1px solid var(--line
  .hook{font-size:15px;margin:12px 0}
  .deck{gap:7px}.switcher button{min-height:32px}.steps button{min-height:35px;font-size:12px}
  .action{min-height:43px;height:46px;font-size:21px}
- .sheet{padding-top:28px}
+ .panel .stack{gap:6px;margin-top:13px}.panel .lead{margin:12px auto 15px;font-size:16px}
+ .panel .grid{margin:16px auto}.panel .banner{height:95px}
+ .panel .tag{font-size:11px;margin-bottom:11px}.panel .startSpeed{font-size:15px}
+ .sheet{padding-top:max(52px,calc(env(safe-area-inset-top) + 42px))}
  .home .preview{display:none}.chrome{top:10px}.icon,.pill{height:39px}.icon{width:39px}
  .switcher button{letter-spacing:.01em}
 }
@@ -230,6 +233,7 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
 .prize img{width:min(31%,120px)}
 .panel .resultnote{font-size:16px;line-height:1.39;color:#d8e3eb}
 .crew .tag{margin-top:10px}
+.sun{color:#ffcf55}
 .pickups{display:flex;gap:5px;align-items:center;justify-content:center;margin:10px auto 12px;font-weight:800;font-size:14px;color:#ffd76d}
 .pickups svg{width:18px;height:18px;fill:currentColor}
 .pickups.all{color:#ffea94;text-shadow:0 0 12px #ff990096}
@@ -282,10 +286,11 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
  .lanePad button.gold:before{background:#ffdc69;box-shadow:0 0 12px #ffaa28}
  .lanePad button.gold[aria-pressed=true]:before{background:#995507}
  .lanePad button:hover,.lanePad button:active{transform:none}
+@media(max-width:379px){.brand .strap{letter-spacing:.28em}.brand .strap:before,.brand .strap:after{max-width:10vw}}
 @media(min-width:741px) and (min-height:491px) and (any-pointer:fine) and (not (any-pointer:coarse)){
  .cockpit .lanePad{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:clamp(212px,31vw,295px)}
  .lanePad button{height:clamp(49px,7vh,62px)}
- .cockpit #cue{bottom:calc(var(--bot) + 99px)}
+ .cockpit #cue{bottom:calc(var(--bot) + 10px + clamp(61px,8.6vh,79px));font-size:clamp(12px,1.85vh,16px);padding:6px 12px}
  .cockpit .power{border-radius:14px;clip-path:none;border:1px solid #ffffff5c;height:clamp(59px,7.8vh,72px)}
 }
 @media(any-pointer:coarse),(max-width:740px),(max-height:490px) and (max-width:1000px){
@@ -339,7 +344,8 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
 @media(max-width:350px){
  .cockpit .track .label{font-size:10px}
  .cockpit .chrome{left:10px;right:10px}
- .cockpit .power{width:89px}
+ .cockpit .power{width:91px;padding-inline:4px}
+ .cockpit .power .label{letter-spacing:0;font-size:10px}
  .cockpit .instruments{left:9px;right:9px;gap:6px}
  .lanePad small{font-size:8px}
 }

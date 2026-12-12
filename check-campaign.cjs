@@ -155,3 +155,57 @@ for(const fps of [20,24,30,60,120]){
  }
  console.log(fps+' fps: all '+count+' gold rings, equal scores at three sizes')
 }
+
+// The expert target must be reachable through the same public lane choices.
+const expert=Rift.Campaign.challenge(true);
+if(expert){
+ assert.equal(expert.score,81400);assert.equal(expert.path.length,168);
+ assert.equal(expert.end,stages[expert.stage].end);
+ assert(expert.end-expert.path.at(-1).z<63);
+ for(const fps of [20,24,30,60,120]){
+  const r=make(expert.stage,expert);
+  let last=0,chosen=0;
+  while(!r.over){
+    let g=r.list[r.i];
+    if(g&&r.time-last>.184)chosen=Math.round((g.gold??g.x)/4.9);
+    if(r.charge===3&&r.time-last>.309)r.activate();
+    r.target=laneX(chosen,g);
+    for(let j=0;j<120/fps;j++){
+      const before=r.i;r.step(1/120);
+      if(before!==r.i)last=r.time
+    }
+  }
+  assert(r.won&&r.pts>expert.score);
+  assert.equal(r.golds,5);assert.equal(r.rings,50);assert.equal(stars(r),3);
+  console.log('Astra Gold beaten at '+fps+' fps with '+r.pts+' points')
+ }
+}
+
+// Exercise real terrain geometry generation independently of a GPU driver.
+// The visual tests also run in-browser, including the shader compilation.
+require('./water');
+{
+ const mesh=Object.create(Rift.Relief.prototype);
+ mesh.verts=new Float32Array(7*6*14*80);
+ let frames=0,peak=0;
+ mesh.paint=function(){
+   assert(this.n<=this.verts.length);
+   const vertex=this.verts.subarray(0,this.n);
+   assert(vertex.every(Number.isFinite));
+   peak=Math.max(peak,vertex.length/7)
+ };
+ const image={width:1760,height:770};
+ const world=new Rift.Scenery(new Proxy({},{get:()=>image}));
+ world.relief=mesh;
+ const noPaint=()=>{};
+ const gradient=()=>({addColorStop:noPaint});
+ const c=new Proxy({},{get:(_,k)=>k==='createLinearGradient'||k==='createRadialGradient'?gradient:noPaint});
+ for(const s of stages)for(const [w,h] of [[320,568],[390,844],[844,390],[1366,768]]){
+  const r=make(s.i);
+  for(r.z=0;r.z<s.len;r.z+=168){
+   r.pov=Boolean(frames++%2);r.x=Math.cos(r.z)*4.9;r.roll=Math.sin(r.z)*.78;
+   world.background(c,new Rift.View(r,w,h),r,false)
+  }
+ }
+ assert(peak>0);console.log('Terrain geometry passed across',frames,'views. Peak vertex count',peak)
+}

@@ -1,6 +1,126 @@
 // One ray per pixel, intersecting a curved bridge in course space.
 // The sky reflection, wet microtexture, lighting and ship shadow all move with the camera.
 (()=>{
+const {sin,PI,min,max}=Math;
+// Reuse the main WebGL context for a depth-correct rock pass. Clip-space W
+// is camera distance, so the rock strata retain their scale through the turns.
+class Relief{
+ constructor(g,atlas){
+   const prog=this.prog=g.createProgram();
+   const vert=`
+    attribute vec3 clip;
+    attribute vec4 data;
+    varying vec4 surface;
+    varying float range;
+    void main(){
+      range=clip.z;
+      gl_Position=vec4(clip.xy*clip.z,0.,clip.z);
+      surface=data;
+    }`;
+   const frag=`precision highp float;
+    uniform sampler2D rocks;
+    uniform vec4 hue;
+    uniform vec3 haze;
+    uniform float heat;
+    varying vec4 surface;
+    varying float range;
+    void main(){
+      vec2 uv=surface.xy;
+      vec2 origin=floor(uv*2.)*.5;
+      vec3 base=texture2D(rocks,uv).rgb;
+      // A second, finer layer of the same material keeps close faces detailed.
+      vec2 coord=1.-abs(2.*fract((uv-origin)*4.32)-1.);
+      vec3 detail=texture2D(rocks,origin+.009+.482*coord).rgb;
+      float grain=dot(detail,vec3(.31,.54,.15))-.37;
+      float relief=texture2D(rocks,uv+vec2(.0016,-.001)).g-texture2D(rocks,uv-vec2(.0016,-.001)).g;
+      float proximity=1.-smoothstep(27.,104.,range);
+      vec3 color=base*(1.+proximity*(grain*.37+relief*.43));
+      float occlusion=(1.-smoothstep(0.,5.3,surface.w))*.41;
+      color=mix(color,hue.rgb,clamp(hue.a+surface.z+occlusion,0.,.89));
+      color+=heat*vec3(1.,.26,.015)*smoothstep(.32,.8,base.r-base.b);
+      color=mix(color,haze,clamp((range-16.)*.0017,0.,.47));
+      float fade=1.-smoothstep(95.,275.,range);
+      gl_FragColor=vec4(color*fade,fade);
+    }`;
+   for(const [kind,src] of [[g.VERTEX_SHADER,vert],[g.FRAGMENT_SHADER,frag]]){
+    const sh=g.createShader(kind);g.shaderSource(sh,src);g.compileShader(sh);
+    if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));
+    g.attachShader(prog,sh);g.deleteShader(sh)
+   }
+   g.bindAttribLocation(prog,0,'clip');g.bindAttribLocation(prog,1,'data');
+   g.linkProgram(prog);
+   if(!g.getProgramParameter(prog,g.LINK_STATUS))throw Error(g.getProgramInfoLog(prog));
+   g.useProgram(prog);
+   const u=n=>g.getUniformLocation(prog,n);
+   this.hue=u('hue');this.haze=u('haze');this.heat=u('heat');
+   this.buf=g.createBuffer();this.verts=new Float32Array(7*6*14*80);
+   g.activeTexture(g.TEXTURE2);
+   g.bindTexture(g.TEXTURE_2D,g.createTexture());
+   g.uniform1i(u('rocks'),2);
+   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,atlas);
+   for(let p of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,p,g.CLAMP_TO_EDGE);
+   for(let p of [g.TEXTURE_MAG_FILTER,g.TEXTURE_MIN_FILTER])g.texParameteri(g.TEXTURE_2D,p,g.LINEAR);
+   g.activeTexture(g.TEXTURE0);
+   this.g=g;this.n=0
+ }
+ reset(v){this.n=0;this.v=v}
+ strip(bank,f,side,U,V,span,height,shade,k,m){
+   const v=this.v,verts=this.verts;
+   const h=k===2?55:47;
+   // Erode each ridgeline with deterministic sub-metre variations. The feet
+   // and crests of adjacent sections share positions, depth and UVs.
+   const col=(j)=>{
+     let t=j/12,z=bank.z+8*t;
+     let foot=bank.x+(f.x-bank.x)*t;
+     let slope=bank.incline+(f.incline-bank.incline)*t;
+     const edge=j===0||j===12?0:sin(t*PI);
+     const cut=sin((m*12+j)*57.778+side*53);
+     const groove=sin((m*12+j)*.69+side*1.7);
+     const size=max(.02,5.25+bank.y+(f.y-bank.y)*t);
+     const rise=max(.02,size-edge*min(2.64,.22*size)*(.57+.34*cut+.21*groove));
+     const dx=side*edge*(.22*cut+.49*groove);
+     const u=(U+span*t)/1254;
+     const a=v.at(foot+dx,-5.25,z);
+     const b=v.at(foot+dx+slope*rise,rise-5.25,z);
+     const lighting=shade+edge*(groove*.046+cut*.041);
+     return {a,b,u,rise,range:max(1.75,z-v.p+v.eye),lighting}
+   };
+   const push=(o,up)=>{
+     const P=up?o.b:o.a,H=up?o.rise:0;
+     let i=this.n;
+     verts[i]=P[0]*(2/v.w)-1;verts[i+1]=1-P[1]*(2/v.h);verts[i+2]=o.range;
+     verts[i+3]=o.u;verts[i+4]=(V+height*(1-H/h))/1254;
+     verts[i+5]=o.lighting;verts[i+6]=H;this.n=i+7
+   };
+   let A=col(12);
+   for(let j=11;j>=0;j--){
+     const B=col(j);
+     push(A,0);push(B,0);push(A,1);
+     push(A,1);push(B,0);push(B,1);A=B
+   }
+ }
+ paint(c,key,k,t){
+   if(!this.n)return;
+   let g=this.g,polar=key==='polar';
+   g.viewport(0,0,g.drawingBufferWidth,g.drawingBufferHeight);
+   g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);
+   g.useProgram(this.prog);
+   g.bindBuffer(g.ARRAY_BUFFER,this.buf);
+   g.bufferData(g.ARRAY_BUFFER,this.verts.subarray(0,this.n),g.STREAM_DRAW);
+   g.enableVertexAttribArray(0);g.enableVertexAttribArray(1);
+   g.vertexAttribPointer(0,3,g.FLOAT,false,28,0);
+   g.vertexAttribPointer(1,4,g.FLOAT,false,28,12);
+   g.uniform4fv(this.hue,polar?[.0,.08,.19,.49]:k===2?[.154,.085,.132,.05]:[.009,.057,.127,k===1?.12:.055]);
+   g.uniform3fv(this.haze,polar?[.14,.32,.42]:k===2?[.82,.62,.5]:k===3?[.39,.21,.18]:[.71,.83,.89]);
+   g.uniform1f(this.heat,k===3?.24+.09*sin(t*3.91):0);
+   g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
+   g.drawArrays(g.TRIANGLES,0,this.n/7);
+   g.disableVertexAttribArray(1);g.disable(g.BLEND);
+   c.drawImage(g.canvas,0,0)
+ }
+}
+Rift.Relief=Relief;
+
 const sceneCode=`
 float sat(float a){return clamp(a,0.0,1.0);}
 float sq(float a){return a*a;}
@@ -143,7 +263,7 @@ float sampleRoad(float u,float v){return texture2D(grainMap,vec2(u,v)).r;}
 class Water{
  constructor(bg,images,aux){
   this.bg=bg;this.scene=aux(2,2);this.ctx=this.scene.getContext('2d',{alpha:false});
-  const g=this.gl=bg.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});
+  const g=this.gl=bg.getContext('webgl',{alpha:true,antialias:false,powerPreference:'high-performance'});
   if(!g){this.fallback=bg.getContext('2d',{alpha:false});return}
   let prog=g.createProgram();
   for(let [type,src] of [[g.VERTEX_SHADER,vert],[g.FRAGMENT_SHADER,frag]]){
@@ -152,7 +272,8 @@ class Water{
    g.attachShader(prog,shader)
   }
   g.linkProgram(prog);if(!g.getProgramParameter(prog,g.LINK_STATUS))throw Error(g.getProgramInfoLog(prog));
-  g.useProgram(prog);let a=g.getAttribLocation(prog,'position');g.enableVertexAttribArray(a);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
+  this.program=prog;this.quad=g.createBuffer();
+  g.useProgram(prog);let a=this.pos=g.getAttribLocation(prog,'position');g.enableVertexAttribArray(a);g.bindBuffer(g.ARRAY_BUFFER,this.quad);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
   this.u=labels.map(q=>g.getUniformLocation(prog,q));
   for(let i=1;i>=0;i--){
     g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,g.createTexture());
@@ -164,6 +285,8 @@ class Water{
      const ext=g.getExtension('EXT_texture_filter_anisotropic');if(ext)g.texParameterf(g.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,g.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
     }
   }
+  if(images.ledges)try{this.relief=new Rift.Relief(g,images.ledges)}
+   catch(e){g.activeTexture(g.TEXTURE0);console.warn('Using canvas terrain',e)}
  }
  begin(){
   let b=this.scene.raw||this.scene;
@@ -177,6 +300,8 @@ class Water{
   let g=this.gl;
   if(g){
    g.viewport(0,0,w,h);
+   g.useProgram(this.program);g.bindBuffer(g.ARRAY_BUFFER,this.quad);
+   g.enableVertexAttribArray(this.pos);g.vertexAttribPointer(this.pos,2,g.FLOAT,false,0,0);
    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,this.scene);
    for(let i=0;i<vals.length;i++)g.uniform1f(this.u[i],vals[i]);
    g.drawArrays(g.TRIANGLES,0,3)

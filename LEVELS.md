@@ -1,10 +1,12 @@
 # FLINCH · Adding levels
 
-[Race the recorded AI run](https://bigal1486.github.io/flinch/?astra) · [Race Nova in the final level](https://bigal1486.github.io/flinch/?final) · [Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
+[Race Astra Gold](https://bigal1486.github.io/flinch/?gold) · [Race the recorded AI run](https://bigal1486.github.io/flinch/?astra) · [Race Nova in the final level](https://bigal1486.github.io/flinch/?final) · [Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
 
 The final challenge lends players the Phantom and starts them against the last rival. Guest challenges leave campaign progress untouched. End the last chapter with a rival to keep that shortcut active.
 
 The Astra shortcut replays a 62,050-point run recorded through the on-screen controls in a phone-sized browser. It uses the same position samples as other shared ghosts. It stays on level 18 when you append new races. After beating Nova, players can challenge that run. No live AI service is involved.
+
+Astra Gold replays an 81,400-point three-star flight at Aurora Sound. It collected all five gold rings with the on-screen lane and Phase buttons. Open the shortcut or beat Astra to race it. It uses the same flight physics as the campaign. Phase timing matters even if you collect all 50 rings.
 
 ## Racing progression
 
@@ -14,7 +16,7 @@ The first release of the campaign used shorter routes. Its saved ghost links sti
 
 ## Outside on the course
 
-Each of the six environments has its own terrain and weather. [scenery.js](scenery.js) projects textured cliff faces and calculates waterfall spray, storm and wind intensity from the route position. [water.js](water.js) shades the road, water and lens. [velocity.js](velocity.js) renders the airborne particles and rings. [flight.js](flight.js) uses those same conditions for position and timing in the stereo mix. Mobile and desktop share these effects, the course geometry and the scoring rules. Sustained slow frames reduce the pixel budget. Camera effects in Settings turn the more intense motion and lens effects on or off.
+Each of the six environments has its own terrain and weather. [scenery.js](scenery.js) projects textured cliff faces and calculates waterfall spray, storm and wind intensity from the route position. [water.js](water.js) draws three-dimensional terrain with perspective-correct textures and shades the road, water and lens. [velocity.js](velocity.js) renders the airborne particles and rings. [flight.js](flight.js) uses those same conditions for position and timing in the stereo mix. Mobile and desktop share these effects, the course geometry and the scoring rules. Sustained slow frames reduce the pixel budget. Camera effects in Settings turn the more intense motion and lens effects on or off.
 
 The 18 levels offer 59 optional gold rings. Each fork has a blue route and a narrower gold ring on the opposite side. Both count toward the ring goal and protect your streak. Gold adds a flat 1,000 points on top of your ring score and immediately refills Phase. When you finish a course, the game keeps the highest number of gold rings collected in a single finish. Open Records to see the total. The course builder adds forks to new levels automatically.
 
