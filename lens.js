@@ -47,6 +47,9 @@ function solid(id,asp) {
       case 15:return .06+.79*ell(x,y,.98,.97)+.069*sin(10*x+cos(y*14))*cos(9*y+4*x)+.028*sin(32*x+10*y);
       case 16:return .04+.46*ell(x,y,.5,.54)+.03*bell(x,y,.3,.3);
       case 17:return .05+.68*ell(x,y,1,.92)+.17*bell(x,y+.6,.33,.4);
+      case 22:return .042+.115*ell(x,y,1.1,1.2)+.212*ell(abs(x)-.28,y-.35,.188,.54)+.16*bell(x,y+.26,.142,.75)+.06*x*x;
+      case 23:return .022+.132*ell(x,y,1.045,1.12)+.263*ell(abs(x)-.306,y-.34,.182,.681)+.18*bell(x,y+.321,.095,.8);
+      case 24:return .033+.078*ell(x,y,1.15,1.3)+.256*ell(abs(x)-.259,y-.34,.196,.55)+.178*bell(x,y+.34,.129,.665)+.051*bell(abs(x)-.65,y,.28,.5);
       case 21:return .02+.12*ell(x,y,1.06,1.14)+.23*ell(abs(x)-.266,y-.31,.198,.71)+.14*bell(x,y+.34,.128,.66)-.14*bell(x,y+.87,.38,.34);
       case 19:return .03+max(.75*ell(x,y-.45,1.04,.56),.63*ell(x+.06,y+.36,.68,.6))+.31*bell(x+.14,y+.32,.37,.17);
     }

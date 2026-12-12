@@ -9,7 +9,7 @@ class Velocity{
   let random=rng(1149);this.dust=Array.from({length:360},()=>[random(),random(),random(),random(),random()]);
  }
  runway(c,v,r){
-  const k=r.sector,t=r.time,w=v.w,h=v.h,col=mood[k],m=v.m,jet=r.warp>0?'#ff46ed':ring;
+  const k=r.sector,t=r.time,w=v.w,h=v.h,col=r.course?.color||mood[k],m=v.m,jet=r.warp>0?'#ff46ed':ring;
   const at=(...p)=>v.at(...p);
   let first=floor((r.z-v.eye+1)/4),last=first+72;
   for(let i=last;i>first;i--){
@@ -54,7 +54,7 @@ class Velocity{
  arch(c,v,r,z,portal){
    const k=r.sector,t=r.time,u=v.at(0,.15,z),P=u[2],m=v.m;
    if(P<1)return;
-   const rad=portal?9.52:10.93,col=portal?'#84fff0':mood[k],alpha=clamp((r.z+202-z)/68);
+   const rad=portal?9.52:10.93,col=portal?'#84fff0':(r.course?.color||mood[k]),alpha=clamp((r.z+202-z)/68);
    c.save();c.translate(u[0],u[1]);c.rotate(v.bank);c.globalAlpha*=alpha;
    let R=P*rad;
    let arc=(radius,a,b,w,clr)=>{c.lineWidth=w;c.strokeStyle=clr;c.beginPath();c.arc(0,0,radius,a,b);c.stroke()};
@@ -72,7 +72,7 @@ class Velocity{
      // A live preview of the next world is visible inside the rift.
      let next=this.im[skies[(k+1)%skies.length]];
      c.save();c.beginPath();c.arc(0,0,R*.926,0,TAU);c.clip();
-     if(k===skies.length-1){
+     if(r.mission||k===skies.length-1){
        c.fillStyle='#001627';c.fillRect(-R,-R,2*R,2*R);
        c.fillStyle='#c7fff8';c.font='italic 1000 '+(R*.232)+'px Arial';c.textAlign='center';c.fillText('FINISH',0,-R*.29)
      }else {c.globalAlpha*=.97;c.drawImage(next,-R*2,-R*1.36,R*4,R*2)} c.restore();
@@ -158,8 +158,8 @@ class Velocity{
     let x=(a-.5)*V.w*1.3/D,y=(b-.5)*V.h*1.25/D,
     X=V.ox+x,Y=V.oy+y;
     if(X<0||Y<0||X>V.w||Y>V.h)continue;
-    let mode=Rift.levels[k].theme;
-    if(mode==='ice'&&!jet){
+    let mode=(r.course||Rift.levels[k]).theme;
+    if((mode==='ice'||mode==='polar')&&!jet){
       c.globalAlpha=.28+q*.59;c.fillStyle='#fff';c.beginPath();c.arc(X,Y,N*.003*max(.4,1-D),0,TAU);c.fill();continue;
     }
     let L=(jet?.38:.124)*active*(.21+.79*s);
@@ -169,7 +169,7 @@ class Velocity{
  }
  frame(r,menu=false,calm=false){
   let w=this.bg.width,h=this.bg.height,c=this.c,lens=this.lens,v=new View(r,w,h,calm,menu),k=r.sector,t=r.time,m=v.m;
-  let fog=mood[k],sun=skies[k];
+  let fog=r.course?.color||mood[k],sun=r.course?.sky||skies[k];
   let world=lens.begin();
   this.land.background(world,v,r,menu);lens.finish(v,r,this.im.tarmac);
   c.resetTransform();c.clearRect(0,0,this.over.width,this.over.height);
@@ -179,7 +179,7 @@ class Velocity{
   c.save();c.globalCompositeOperation='lighter';
   let van=v.at(0,0,r.z+154);halo(c,van[0],van[1],m*.51,fog,.126,.14);
   if(v.sun){
-   let [sx,sy]=v.sun,alpha=Rift.levels[k].theme==='islands'?.61:.29;
+   let [sx,sy]=v.sun,alpha=(r.course||Rift.levels[k]).theme==='islands'?.61:.29;
    flare(c,sx,sy,h*.107,fog,alpha);
    if(v.s)for(let [u,l,clr] of [[.55,.029,'#ffc08a'],[1.35,.041,'#8db8ff'],[1.61,.08,'#ff9873'],[1.81,.024,'#ffe1ca']]){
     let px=sx+(w*.5-sx)*u,py=sy+(h*.5-sy)*u;
@@ -188,8 +188,8 @@ class Velocity{
   }
   c.restore();
   let items=[];
-  for(let j=floor(r.z/750)+1;j*750<r.z+200;j++)if(j*750%distance!==0)items.push([j*750,0]);
-  let portal=(k+1)*distance;
+  for(let j=floor(r.z/750)+1;j*750<r.z+200;j++)if(j*750%distance!==0&&(!r.mission||j*750<r.mission.end-130))items.push([j*750,0]);
+  let portal=r.mission?.end??(k+1)*distance;
   if(portal-r.z<219)items.push([portal,2]);
   for(let j=r.i;j<r.list.length;j++){
     let g=r.list[j];if(g.z>r.z+240||g.k!==k)break;items.push([g.z,1,g]);
@@ -211,7 +211,7 @@ class Velocity{
   if(r.ghost&&r.ghostZ>-1&&r.z<r.ghost.end){
     let q=v.at(r.ghostX,2.7,r.z+(v.first?12:0)+clamp(7+(r.ghostZ-r.z)*.116,3.4,42));
     this.pilot.paint(c,{roll:0,warp:0},q[0],q[1],q[2]*3.32,t,true);
-    c.save();c.font='bold '+max(11,m*.02)+'px Arial';c.fillStyle='#fff2b6';c.textAlign='center';c.fillText('RIVAL',q[0],q[1]-q[2]*.8);c.restore();
+    c.save();c.font='bold '+max(11,m*.02)+'px Arial';c.fillStyle='#fff2b6';c.textAlign='center';c.fillText((r.ghost.label||'RIVAL').toUpperCase(),q[0],q[1]-q[2]*.8);c.restore();
   }
   if(r.flick>0&&!calm){
     let u=1-r.flick;for(let j=0;j<8;j++){c.save();c.globalAlpha=(1-u)*.24;c.beginPath();c.ellipse(p[0],p[1],width*(.6+u*4+j*.05),width*(.18+u*2),v.bank,0,TAU);c.lineWidth=m*.007;c.strokeStyle=j%2?'#f9b1ff':ring;c.stroke();c.restore()}
@@ -220,13 +220,27 @@ class Velocity{
   if(!v.first&&!calm){
    c.save();c.translate(p[0],p[1]);c.rotate(r.roll*.79);c.globalCompositeOperation='lighter';
    for(let side of [-1,1]){
-    let off=side*width*.133-width*r.roll*.064,start=width*.08,len=width*(r.warp?1.2:.93);
-    let g=c.createLinearGradient(off,start,off,len);g.addColorStop(0,'#cdffff92');g.addColorStop(.21,r.warp?'#dd74ff65':'#27e1ff61');g.addColorStop(1,'#59cfff00');
+    let off=side*width*[.133,.145,.153,.135][r.craft||0]-width*r.roll*.064,start=width*.08,len=width*(r.warp?1.2:.93);
+    let g=c.createLinearGradient(off,start,off,len);g.addColorStop(0,'#cdffff92');g.addColorStop(.21,r.warp?'#dd74ff65':(Rift.Campaign?.fleet[r.craft||0]?.flame||'#27e1ff')+'61');g.addColorStop(1,'#59cfff00');
     for(let n=0;n<5;n++){
      let dx=off+n*width*.006,ex=dx+width*(side*.15-r.roll*.6);
      c.beginPath();c.moveTo(dx,start);c.quadraticCurveTo(dx,start+len*.43,ex,start+len);c.strokeStyle=g;c.lineWidth=width*(n? .007:.042);c.stroke()
     }
    }c.restore()
+  }
+  if(!v.first&&r.velocity>110&&!calm){
+   // Vapor condenses over the wing tips under lateral load.
+   c.save();c.translate(p[0],p[1]);c.rotate(r.roll*.79);
+   let power=clamp(abs(r.roll)*1.42+(r.warp?.41:0));
+   if(power>.02){
+     c.globalCompositeOperation='screen';
+     for(let d of [-1,1]){
+       let x=d*width*.46,y=width*.045,L=width*(.27+power*.51);
+       let g=c.createLinearGradient(0,y,0,y+L);
+       g.addColorStop(0,'#e6ffffc9');g.addColorStop(1,'#a9d7ff00');c.globalAlpha=power*.85;
+       c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+d*width*.02,y+L*.37,x+width*(.12*d-.59*r.roll),y+L);c.lineWidth=width*.009;c.strokeStyle=g;c.stroke()
+     }
+   } c.restore()
   }
   if(!v.first)this.pilot.paint(c,r,p[0],p[1],width,t,false,calm);
   else{

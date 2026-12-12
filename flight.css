@@ -177,15 +177,125 @@ input{width:100%;font-size:16px;background:#020a16b0;border:1px solid var(--line
 }
 @media(max-height:490px){.duel .brand{width:59%}.duel .brief{margin:6px auto;font-size:14px}.duel h1{font-size:31px;margin:2.4vh 0 0}.duel .hook{font-size:14px}}
 
-.pill.explore{background:linear-gradient(110deg,#022c3deb,#01202bde);border:1px solid #78fff7aa;color:#adfff8;white-space:nowrap}
-@media(max-width:610px){
- .travel button{font-size:0;gap:0;padding:0;width:39px;min-width:39px}
- .home .explore{font-size:10px;padding:0 10px;gap:6px}
- .home .explore svg{width:17px}
+
+/* Hangar & course selection */
+html,body{overscroll-behavior:none}
+.garage{display:flex;gap:8px}
+.garage img{width:54px;max-height:25px;object-fit:contain}
+.travel .pill:not(.garage){width:44px;padding:0}
+button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;justify-content:space-between;gap:12px;line-height:1.25;font-size:13px;font-weight:860;letter-spacing:.11em;text-transform:uppercase}
+.stageTicker span,.tally,.prize{display:inline-flex;align-items:center;gap:7px}
+.stageTicker span+span,.tally,.tally svg,.medals .lit svg{color:#ffdb71}
+.stageTicker svg,.tally svg,.medals svg{width:16px;height:16px;fill:currentColor;stroke:currentColor}
+.journey{display:flex;flex-direction:column;align-items:stretch;background:radial-gradient(ellipse 114% 85% at 50% -16%,#18324a,#030714);overflow:hidden}
+.atlasHead,.regions{width:min(100%,1100px);margin-inline:auto}
+.atlasHead,.atlasFoot{display:flex;align-items:center;gap:16px;justify-content:center;flex:none}
+.atlasHead{padding:var(--top) 18px 16px}
+.atlasHead>div{flex:1}
+.atlasHead .tiny{color:var(--glow)}
+.atlasHead h1{font-size:clamp(24px,4.7vh,44px);margin-top:4px}
+.atlasFoot{padding:14px 20px var(--bot);background:linear-gradient(0deg,#020613,#030717)}
+.regions{position:relative;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:min-content;gap:16px;min-height:0;padding:2px 18px 14px;touch-action:pan-y;scrollbar-color:#406079 transparent;-webkit-overflow-scrolling:touch}
+.region{position:relative;isolation:isolate;display:flex;justify-content:flex-end;align-items:stretch;flex-direction:column;border:1px solid #ffffff45;border-radius:12px;overflow:hidden;padding:15px 16px 17px;min-height:clamp(214px,32vh,284px);background:linear-gradient(180deg,#020411a8,transparent 29%,#02061755 47%,#020615ee 89%),var(--image) center center / cover;text-shadow:0 2px 16px #000}
+.region h2{margin-right:12px;line-height:1.15;font-size:clamp(28px,3vw,39px)}
+.regionLabel{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:auto}
+.regionLabel .tiny{color:white;font-weight:900;text-shadow:0 2px 7px #000}
+.route{display:flex;align-items:flex-start;position:relative;margin-inline:-10px;margin-top:13px}
+.route:before{content:"";position:absolute;top:21px;left:16%;right:16%;height:2px;background:linear-gradient(to right,var(--accent),#ffffff66 88%)}
+.stage{flex:1;min-width:0;display:grid;justify-items:center;align-content:flex-start;text-align:center;position:relative;min-height:89px;gap:8px;text-shadow:0 1px 4px #000;touch-action:pan-y}
+.stage strong{letter-spacing:-.016em;font:800 clamp(11px,1.1vw,14px)/1.2 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+.stage b{height:44px;width:44px;background:#061628;display:grid;place-items:center;border-radius:50%;border:2px solid var(--glow);font-style:italic;font-size:18px;box-shadow:0 0 16px #0008}
+.stage.current b{background:var(--glow);border-color:#fff;color:#051321;box-shadow:0 0 22px #65ffe694}
+.stage.current strong{color:var(--glow)}
+.stage.current b svg{width:16px;fill:currentColor}
+.stage.locked b{background:#071026d9;border:1px solid #9db2c3;border-style:dashed;color:#d3dee8}
+.stage.locked svg{height:16px}
+.medals{display:flex;align-items:center;justify-content:center;gap:4px;color:#68809b77}
+.award .medals{margin-top:20px;gap:10px}
+.award .medals svg{width:44px;height:44px;filter:drop-shadow(0px 0px 16px #ffb12045)}
+.award .medals i:nth-child(2){transform:scale(1.19) translateY(-6%)}
+.award .medals i.lit svg{animation:award .39s .06s cubic-bezier(.24,1.49,.39,1) both}
+.award .medals i:nth-child(2) svg{animation-delay:.2s}
+.award .medals i:nth-child(3) svg{animation-delay:.34s}
+@keyframes award{0%{opacity:0;transform:scale(.5) rotate(-10deg)}100%{opacity:1;transform:scale(1)}}
+.fleet{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.shipPick{display:flex;min-width:0;flex-direction:column;gap:9px;align-items:center;border:1px solid #bac8ee55;border-radius:9px;padding:13px 8px 15px;background:radial-gradient(ellipse at 50% 33%,#24425f,#020b19b0)}
+.shipPick img{width:92%;height:clamp(45px,9vh,79px);object-fit:contain;filter:drop-shadow(0 6px 8px #000)}
+.shipPick .display{font-size:clamp(17px,4.5vw,22px)}
+.shipPick[aria-pressed=true]{border-color:var(--glow);box-shadow:inset 0 0 17px #1fdfeb50}
+.shipPick[aria-pressed=true] .tiny{color:var(--glow)}
+.shipPick:disabled .tiny{color:#ffda8e}
+.shipPick .tiny{font-size:11px}
+.prize{padding:11px 14px;border-radius:10px;background:#0d4049;border:1px solid #71fff77f;color:#95ffff;font-weight:800;font-size:15px}
+.prize img{width:min(31%,120px)}
+.panel .resultnote{font-size:16px;line-height:1.39;color:#d8e3eb}
+.crew .tag{margin-top:10px}
+.lanePad{display:none}
+.cockpit,.cockpit *{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#cue,.stamp,#notice{pointer-events:none}
+@media(max-width:790px){
+ .regions{grid-template-columns:minmax(0,1fr);gap:11px;padding-inline:12px}
+ .atlasHead{gap:11px;padding-inline:13px}
+ .atlasHead .tiny{font-size:10px}
+ .atlasHead h1{font-size:clamp(21px,6vw,33px)}
+ .region{min-height:clamp(205px,30vh,275px);padding:12px 11px 13px}
+ .region h2{font-size:clamp(24px,6.9vw,33px)}
+ .stage strong{font-size:clamp(10px,2.91vw,14px)}
+ .route{margin-inline:-7px}
+ .regionLabel .tiny{font-size:10px}
+ .atlasFoot{padding-top:11px}
+ .tally{font-size:11px;padding-inline:12px;letter-spacing:.052em}
  .home .chrome .row{gap:6px}
+ .home .chrome .garage{padding-inline:11px;font-size:10px;letter-spacing:.06em;gap:7px}
+ .garage img{width:43px}
+ .travel .pill:not(.garage){width:40px;min-width:40px}
+ .steps button{font-size:clamp(10px,2.88vw,12px);letter-spacing:.04em;gap:4px}
+ .steps button svg{width:16px}
+ .stageTicker{font-size:12px!important}
+ .endlinks button{padding:0 5px;font-size:11px}
 }
 @media(max-width:365px){
- .home .chrome .icon,.travel button{min-width:34px;width:34px;height:38px}
+ .home .chrome .icon,.travel .pill:not(.garage){min-width:35px;width:35px;height:39px}
  .home .chrome .row{gap:4px}
- .home .explore{letter-spacing:.06em;height:38px}
+ .garage img{width:32px}
+ .garage{height:39px}
+ .steps button svg{display:none}
+ .endlinks{gap:3px}
 }
+@media(any-pointer:coarse),(max-width:740px){
+ .cockpit .instruments{pointer-events:none;display:flex;align-items:end;justify-content:space-between;gap:9px;left:max(13px,env(safe-area-inset-left));right:max(13px,env(safe-area-inset-right));bottom:calc(var(--bot) + 7px)}
+ .cockpit .lanePad{display:flex;position:relative;pointer-events:auto;align-items:center;padding:4px;background:#030b19cc;border:1px solid #eafcff59;border-radius:16px;backdrop-filter:blur(8px);flex:1;width:62%;max-width:301px;gap:3px}
+ .lanePad button{flex:1;height:clamp(50px,7.5vh,66px);background:#6086ad1c;color:#deefff;position:relative;border-radius:11px;transition:background 80ms;display:flex;align-items:center;justify-content:center}
+ .lanePad svg{width:25px;height:25px;margin-top:4px;stroke-width:2.5}
+ .lanePad button[aria-pressed=true]{background:#f2fbff;color:#0b1526}
+ .lanePad button:before{content:"";height:4px;width:57%;border-radius:12px;position:absolute;top:5px;left:21.5%;background:#a0c8e626}
+ .lanePad button.next{box-shadow:inset 0 0 0 2px #52fff4;background:#155f78a1}
+ .lanePad button.next[aria-pressed=true]{background:#c4fff9;color:#001327}
+ .lanePad button.next:before{background:#2dfffa;box-shadow:0 0 11px #02ffff}
+ .lanePad button.next[aria-pressed=true]:before{background:#0099b4}
+ .cockpit .power{height:clamp(59px,8.5vh,76px);min-width:0;width:clamp(96px,31vw,163px);padding:10px 11px;border:1px solid #ffffff55;border-radius:14px;clip-path:none;grid-template-rows:1fr 8px;align-items:center;pointer-events:auto}
+ .power .label{font-size:clamp(11px,2.68vw,13px);line-height:1.2;letter-spacing:.03em;white-space:normal}
+ .cockpit .speed{position:absolute;bottom:calc(clamp(58px,8.5vh,76px) + 11px);left:4px}
+ .speed .number{font-size:27px}
+ .speed .label{font-size:10px}
+ .speed .tiny{font-size:10px}
+ #cue{bottom:calc(var(--bot) + 19vh);font-size:13px;max-width:88%;background:#050e21c7}
+ .cockpit .track .label{font-size:11px;letter-spacing:.02em}
+ .cockpit .track{pointer-events:none}
+ .cockpit .chrome{top:max(15px,env(safe-area-inset-top))}
+}
+@media(max-height:530px){
+ .stageTicker{padding:5px 0!important;font-size:10px!important}
+ .atlasHead{padding-top:8px;padding-bottom:6px}
+ .atlasHead h1{font-size:22px}
+ .atlasFoot{padding:6px 0 10px}
+ .region{min-height:201px}
+ .garage{height:39px}
+ .lanePad{max-width:224px!important}
+ .cockpit .speed{bottom:72px}
+ #cue{bottom:11vh;width:auto;max-width:33vw;font-size:12px}
+ .instruments{bottom:10px!important}
+}
+@media(max-height:530px) and (max-width:740px){.cockpit .speed{display:none}.home .hook{margin:9px auto}.home .strap{display:none}.steps button{font-size:10px}.steps button svg{display:none}.home .switcher{display:none}}
+@media(prefers-reduced-motion:reduce){.award .medals i.lit svg{animation:none}}
+

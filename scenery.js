@@ -8,6 +8,7 @@ const props={
  ice:['floes',[[0,0,758,479],[761,0,775,480]]],
  caldera:['floes',[[0,490,706,516],[709,519,827,487]]],
  harbour:['dock',[[0,0,752,480],[759,0,777,483],[0,486,752,511],[760,520,776,473]]],
+ arch:['causeway',[[3,8,615,584],[636,3,617,586],[0,630,620,575],[631,625,622,586]]],
  sky:['flyby',[[3,69,882,344],[1010,0,382,467],[0,473,824,529],[990,477,390,534]]]
 };
 class Scenery{
@@ -24,10 +25,12 @@ class Scenery{
    c.restore()
  }
  background(c,v,r,menu){
-  const k=r.sector,D=levels[k],key=D.theme,w=v.w,h=v.h,m=v.m;
+  const k=r.sector,D=r.course||levels[k],key=D.theme,w=v.w,h=v.h,m=v.m;
   const sky=this.im[D.sky],mobile=w<h*1.09,ry=v.p%3000;
-  let viewH=h*(key==="ice"?.715:mobile?.778:.804),viewW=max(w*1.17,viewH*sky.width/sky.height);
+  let viewH=h*(key==='ice'?.715:key==='polar'?.8:key==='canyon'?.782:mobile?.778:.804),viewW=max(w*1.17,viewH*sky.width/sky.height);
   let offset=(key==='islands'?(mobile?.115*sin(ry*.0024+1.88):-.016):0);
+  if(mobile&&key==='canyon')offset=.165*Math.sin(.002*ry-1.26);
+  if(mobile&&key==='polar')offset=.097*Math.sin(.00186*ry+.5);
   let pan=(v.ox-w/2)*.36-v.aim*v.f*.56-v.x0*.0018*v.f+offset*viewW;
   let mx=(viewW-w)*.5;
   pan=clamp(pan,-mx+.034*w,mx-.034*w);
@@ -66,6 +69,26 @@ class Scenery{
     c.beginPath();c.moveTo(x-sz,y-f);c.quadraticCurveTo(x-.3*sz,y-.35*sz,x,y);c.quadraticCurveTo(x+.3*sz,y-.35*sz,x+sz,y-f);c.lineWidth=max(.62,sz*.19);c.stroke()
    }c.restore()
   }
+  if(key==='polar'){
+    // Delicate auroral bands and a sweeping harbor light.
+    c.save();c.globalCompositeOperation='lighter';
+    for(let i=0;i<7;i++){
+      const x=w*(.044+i*.168+.05*sin(r.time*.41+i));
+      const y=v.oy-viewH*(.29+.049*sin(r.time*.39+i*1.5));
+      halo(c,x,y,viewW*.156,i%3?'#09cb90':'#6350dc',.059+.042*sin(i+r.time*.92),.448)
+    }
+    const source=left+viewW*.954,dy=top+viewH*.502;
+    flare(c,source,dy,h*.115,'#ffd07b',.52+.37*sin(r.time*1.9));c.restore()
+  }
+  if(key==='canyon'||key==='islands'){
+   c.save();c.globalCompositeOperation='screen';
+   // Spray curls up in the downdraft and dissolves over the shoreline.
+   for(let i=0;i<24;i++){
+    let life=(i*.138+r.time*.24)%1;
+    let x=left+viewW*((key==='canyon'?.159:.31)+.042*sin(i*356)+.033*life),y=v.oy-viewH*(.023+life*.085);
+    halo(c,x,y,viewH*(.03+.095*life),'#fff9d8',.14*sin(life*PI),.58)
+   } c.restore()
+  }
   const city=key==='harbour',warm=key==='islands';
   let start=floor((v.p-4)/89);
   for(let j=start+10;j>=start;j--){
@@ -73,14 +96,17 @@ class Scenery{
     let rand=rng((j+2733)*93423+s*891521+3322*k);
     let z=89*j+rand()*49,d=z-v.p;
     if(rand()<(city?.41:.29)||d<0||d>855)continue;
-    let region=floor(rand()*props[key][1].length);
+    if(key==='canyon')continue;
+    let surface=key==='polar'?'ice':key;
+    let region=floor(rand()*props[surface][1].length);
     const vary=rand(),lateral=(1+cos(j*2+s))*.5;
     let size=(city?97:64)*(.53+vary*.95),x=s*(size*.58+19+((city?34:66)*lateral)+rand()*25);
     if(warm&&s>0&&z>820&&z<1270)continue;
     if(s===-1&&warm&&z>2150&&z<2480)continue;
     if(key==='ice'&&region===0)size*=.53;
     let fade=(1-soft((d-371)/481))*(.995-.23*soft(d/478));
-    this.stamp(c,v,key,region,x,-4.7,z,size,{opacity:fade,flip:rand()>.48?1:-1,squash:city?1:.64+rand()*.61,reflect:.61});
+    if(key==='polar'){size*=.65;fade*=.49}
+    this.stamp(c,v,surface,region,x,-4.7,z,size,{opacity:fade,flip:rand()>.48?1:-1,squash:city?1:.64+rand()*.61,reflect:.61});
    }
   }
   let light=key==='islands'||key==='ice';
@@ -113,6 +139,14 @@ class Scenery{
       }
     }
   }
+  if(key==='canyon'){
+    for(let j=0;j<11;j++){
+      let z=base+428+j*202,d=z-v.p;
+      if(d<0||d>1380)continue;
+      let s=j%2?1:-1;
+      this.stamp(c,v,'sky',1,s*(42+21*cos(j*5))+8*sin(r.time*.26),23+9*(1+cos(j*151))+sin(r.time)*1.8,z,24,{opacity:.97*soft((1380-d)/606),rotate:.04*sin(r.time*.61+j)})
+    }
+  }
   if(key==='ice'){
     for(let j=0;j<18;j++){
       let z=base+146+j*186,d=z-v.p,s=j%2?1:-1;
@@ -135,6 +169,27 @@ class Scenery{
       }c.restore()
     }
   }
+  if(key==='polar'){
+    for(let [at,s] of [[636,1],[1870,-1]]){
+      let d=at-ry,u=clamp((400-d)/407);
+      if(d>0&&d<400)this.stamp(c,v,'sky',2,s*(32+cos(u*PI)*8),-4.7,base+at,33,{opacity:.71*soft(u*5),flip:-s,squash:.24+sin(PI*u*.82),reflect:.62});
+    }
+  }
+  const shape={islands:0,ice:1,polar:1,canyon:2,caldera:3}[key];
+  if(shape!==undefined){
+    const gates=key==='canyon'?[220,794,1098,1776,2399]:[236,976,1890,2552];
+    for(let j=gates.length-1;j>=0;j--){
+      let d=gates[j]-ry+((r.mission?.j||0)*49),z=v.p+d;
+      if(d>439||d<4-v.eye)continue;
+      let scale=(shape===0?75:shape===1?69:59)*(1+.19*Math.sin(8*j));
+      let fade=soft((439-d)/208)*(key==='polar'?.57:1);
+      if(!v.closest||abs(d)<abs(v.p-v.closest))v.closest=z;
+      let flip=j%2===0?1:-1;
+      for(let depth of [7,3,0]){
+        this.stamp(c,v,'arch',shape,0,-5.3,z+depth,scale+depth*.32,{flip,opacity:fade*(depth?.57:1),reflect:depth?0:.53,squash:.83+.12*sin(j*19)});
+      }
+    }
+  }
   for(let a of D.spans){
    let z=a+base;if(z>v.p-185&&z<v.p+594){
     if(!v.closest||abs(v.p-z)<abs(v.p-v.closest))v.closest=z;
@@ -144,7 +199,7 @@ class Scenery{
  }
  bridge(c,v,z,D){
   let city=D.theme==='harbour',silver=D.theme==='ice',warm=D.theme==='islands',burn=D.theme==='caldera';
-  let day=warm||silver;
+  let day=warm||silver||D.theme==='canyon';
   let f=day?'#daddd6':'#47455a',dark=day?'#495362':'#111423',edge=day?'#fff3d6':'#9a8391';
   let d=z-v.p,A=soft((593-d)/293);
   let a=(x,y,u=0)=>v.at(x,y,z+u);
@@ -204,5 +259,5 @@ class Scenery{
  }
 }
 Rift.Scenery=Scenery;
-Rift.art=[...new Set([21,...skies,'islets','dock','floes','tarmac','barricade','phase','canopy','flyby'])];
+Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','flyby','causeway'])];
 })();

@@ -54,7 +54,7 @@ class Race {
  }
  event(type,msg='',value=0,dir=0){this.events.push({type,msg,value,dir});if(this.events.length>12)this.events.shift()}
  activate(){if(this.charge<3||this.warp>0||this.over)return false;
-   this.charge=0;this.warp=2.15;this.pulse=1;this.flick=1;this.slow=0;
+   if(this.mission)this.phaseUses++;this.charge=0;this.warp=2.15;this.pulse=1;this.flick=1;this.slow=0;
    this.event('warp','PHASE SHIFT');return true;
  }
  step(dt,steer=0,auto=false){
@@ -69,8 +69,8 @@ class Race {
    this.time+=dt;
    let f=clamp(this.time*2.4),d=this.difficulty;
    let boost=this.warp>0,slow=this.slow>0;
-   this.velocity=(126+min(12000,this.z)/191)*[1,1.23,1.47][d]*(boost?1.35:slow?.43:1)*(.65+.35*f);
-   this.z=min(finish,this.z+this.velocity*dt);
+   this.velocity=(this.mission?this.mission.speed+(this.z-this.mission.from)*.007:(126+min(12000,this.z)/191)*[1,1.23,1.47][d])*(boost?1.35:slow?.43:1)*(.65+.35*f);
+   this.z=min(this.mission?.end??finish,this.z+this.velocity*dt);
    let prev=this.x;
    this.x+=(this.target-this.x)*(1-exp(-dt*13));this.vx=mix(this.vx,(this.x-prev)/max(.002,dt),1-exp(-17*dt));
    this.roll=mix(this.roll,clamp(this.vx*.024,-.79,.79),1-exp(-10*dt));
@@ -96,6 +96,10 @@ class Race {
        else {this.hull--;this.hit=.61;this.slow=.216;this.combo=0;this.event('hit','HULL HIT');if(!this.hull)this.over=true}
      }else{this.combo=0;if(g.choice){this.pts+=50;this.event('pass','BYPASS',50)}}
      this.i++;
+   }
+   if(this.mission){
+     if(this.z>=this.mission.end&&!this.over){this.won=this.over=true;this.pts+=this.hull*150;this.event('win','CLEARED',150*this.hull)}
+     return
    }
    if(this.z>=finish){this.won=this.over=true;this.pts+=500*this.hull;this.pts+=round(max(0,90-this.time)*50);this.event('win','ESCAPED',500*this.hull)}
    else if(floor(this.z/distance)!==this.sector){
@@ -125,7 +129,7 @@ class View {
  constructor(r,w,h,calm=false,menu=false){
    let a=this.p=r.z,s=this.s=calm?0:1;
    this.w=w;this.h=h;this.m=min(w,h);this.t=r.time;
-   this.first=!!r.pov&&!menu; this.x0=center(a)+r.x*(this.first?.965:menu?.84:w<h?.55:.43);this.y0=height(a);
+   this.first=!!r.pov&&!menu; this.x0=center(a)+r.x*(this.first?.965:menu?.84:w<h?.518:.43);this.y0=height(a);
    this.aim=slope(a+15);this.tilt=0;
    this.bank=s*(-r.roll*.157+.177*(slope(a+68)-this.aim)+r.hit*.037*sin(this.t*69));
    this.c=cos(this.bank);this.b=sin(this.bank);
@@ -150,13 +154,13 @@ class Pilot {
    if(ghost){c.globalAlpha=.56;c.globalCompositeOperation='lighter';c.drawImage(this.images[21],-width/2,-width/6,width,width/3)}
    else{
      const a=this.lens;a.begin();
-     a.model(21,{x:310,y:210,r:274,yaw:-roll*.48,pitch:.055+.035*sin(t*4),spin:0,time:t,ms:0,light:1.04+(jet?.27:0),lens:.17});
+     a.model(21+(r.craft||0),{x:310,y:210,r:274,yaw:-roll*.48,pitch:.055+.035*sin(t*4),spin:0,time:t,ms:0,light:1.04+(jet?.27:0),lens:.17});
      a.finish();c.drawImage(this.cv,-width*310/548,-width*210/548,width*620/548,width*430/548);
    }
-   let col=ghost?'#ffac4c':jet?'#ec52ff':'#11dfff';
+   let col=ghost?'#ffac4c':jet?'#ec52ff':(Rift.Campaign?.fleet[r.craft||0]?.flame||'#11dfff');
    c.globalCompositeOperation='lighter';
    for(let s of [-1,1]){
-     let off=s*width*.133-width*roll*.064,h=.081*width,radius=width*(.032+.009*sin(t*71+s));
+     let off=s*width*[.133,.145,.153,.135][r.craft||0]-width*roll*.064,h=[.081,.067,.061,.077][r.craft||0]*width,radius=width*(.032+.009*sin(t*71+s));
      let len=width*(jet?.94:.53)*(.92+.08*sin(43*t));
      let g=c.createLinearGradient(off,h,off,h+len);g.addColorStop(0,'#f6ffff');g.addColorStop(.12,col+'ef');g.addColorStop(.47,col+'69');g.addColorStop(1,col+'00');
      c.fillStyle=g;c.beginPath();c.moveTo(off-radius,h);c.lineTo(off+radius,h);c.quadraticCurveTo(off+radius*.63,h+len*.53,off+s*radius*1.55,h+len);c.lineTo(off+s*radius*.9,h+len);c.closePath();c.fill();

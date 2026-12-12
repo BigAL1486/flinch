@@ -131,8 +131,8 @@ class Water{
   return this.ctx
  }
  finish(v,r,atlas){
-  const {w,h}=v,def=Rift.levels[r.sector],gt=r.list[r.i],color=parseInt(def.color.slice(1),16),city=def.theme==='harbour',burn=def.theme==='caldera';
-  let vals=[w,h,v.f,v.ox,v.oy,v.c,v.b,v.p,v.x0,v.aim,v.elev,v.eye,r.time,r.x,r.warp,city?1:burn?.72:0,def.theme==='ice'?1:0,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,gt?gt.z:1e6,gt?Rift.gateX(gt,r.z):0,gt&&!gt.open?1:0,v.closest??1e6];
+  const {w,h}=v,def=r.course||Rift.levels[r.sector],gt=r.list[r.i],color=parseInt(def.color.slice(1),16),city=def.theme==='harbour',burn=def.theme==='caldera';
+  let vals=[w,h,v.f,v.ox,v.oy,v.c,v.b,v.p,v.x0,v.aim,v.elev,v.eye,r.time,r.x,r.warp,city?1:burn?.72:def.theme==='polar'?.69:0,(def.theme==='ice'||def.theme==='polar')?1:0,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,gt?gt.z:1e6,gt?Rift.gateX(gt,r.z):0,gt&&!gt.open?1:0,v.closest??1e6];
   let g=this.gl;
   if(g){
    g.viewport(0,0,w,h);

@@ -1,4 +1,32 @@
-# Adding a world to FLINCH
+# FLINCH · Adding levels
+
+[Play the campaign](https://bigal1486.github.io/flinch/?campaign) · [Quick race](https://bigal1486.github.io/flinch/?quick) · [Race the bot](https://bigal1486.github.io/flinch/?pilot)
+
+## Add a campaign level
+
+Open [campaign.js](campaign.js) and find the three rows in the last chapter. Add a comma and a new row after Final light, inside the same array.
+
+```js
+['Midnight sun',2770,22,166,5,'chain',8,7364]
+```
+
+This gives level 19 a 2,770 m course, 22 rings, a starting speed of 166 m/s, five lives and a bonus goal of eight consecutive rings. The last number is a new fixed seed so everyone gets the same course. Finish to unlock the next level. Reach the optional goal to get two stars, then do both without damage for three. The menu, saved records, stars, and finish screen all use the same list.
+
+| Goal | Target | Example |
+| --- | --- | --- |
+| rings | Total passes | 14 |
+| chain | Consecutive passes | 8 |
+| phase | Number of Phase activations | 2 |
+| rival | Name of the rival pilot | 'Blaze' |
+
+Use a new positive seed and plain text for every name. Keep the length below 3,000 m and start with at least 100 m between gates. Aim for 110–165 m per gate at regular speeds. The first three levels give players room to learn. To add a whole region, copy a chapter, choose an existing base index and change its name, sky, color, lighting, spans and missions. Keep the region artwork in a wide WebP file and set the sky to the filename without the extension. Use one of the existing themes. The canyon and polar entries show how to use a fresh environment without changing Quick Race. For best fit, group three levels per chapter.
+
+Edit the fleet table to change the level required for each aircraft. The asset number is 21 plus the ship index. When publishing an update, bump the script query numbers in index.html so returning players get new code. Update the social card and page description if you change the level count.
+
+Run `node check-campaign.cjs` before release. It simulates lane input with a reaction delay at three frame rates. It checks that every level can be completed with three stars, a stationary pilot fails, and replay and ghost data round-trip. Test the first and last levels on a phone as well. Saves belong to the current browser. Append levels to keep earlier saves and links consistent.
+
+## Quick Race
+
 
 Each row in [levels.js](levels.js) adds 3 km. The order of the rows is the order of the race. The game builds the Worlds menu, starting lines, length, progress markers, soundtrack, unlocks, portals, finish and results from this list.
 
