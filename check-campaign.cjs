@@ -1,6 +1,6 @@
 // Node only, with no packages. Test game logic and controls at 20 through 120 fps.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-for(let k of ['levels','rift','campaign','scenery','studio'])require('./'+k);
+for(let k of ['levels','rift','campaign','passages','scenery','studio'])require('./'+k);
 const {stages,make,lane,laneX,sameLevelGhost,stars,goal}=Rift.Campaign;
 for(let key of Rift.art)assert(fs.existsSync(path.join(__dirname,(key===21?'wing':key)+'.webp')),key);
 for(let [l,width] of [[0,320],[0,393],[0,768],[18,222],[30,245],[0,910]])for(let n=-1;n<=1;n++){

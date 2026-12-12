@@ -4,6 +4,7 @@
 const {abs,min,max,sin,cos,sqrt,PI,floor}=Math;
 const {rng,soft,clamp,levels,skies,TAU,halo,flare,line,poly}=Rift;
 const props={
+ cataract:['cataract',[[0,0,1536,1024]]],
  banks:['banks',[[0,0,627,616],[629,0,625,622],[0,628,624,613],[629,630,625,613]]],
  islands:['islets',[[81,0,603,499],[768,0,768,488],[0,515,790,463],[795,504,741,497]]],
  ice:['floes',[[0,0,758,479],[761,0,775,480]]],
@@ -19,14 +20,16 @@ function conditions(r){
  const origin=r.mission?.from??r.sector*3000;
  const u=r.z-origin+idx*183,wind=.5+.5*sin(u*.015+1.2*sin(.003*u));
  const squall=soft((wind-.24)*1.46);
- const shower=(u-397+824)%824;
- const fall=Math.min(shower,824-shower),spray=1-soft(fall/132);
+ const map=Rift.passage(r);
+ let fall=1e5,side=0;
+ for(let e of map.spans)if(abs(e.z-r.z)<fall){fall=abs(e.z-r.z);side=e.side}
+ const spray=1-soft(fall/132);
  const rain=key==='harbour'?.41+squall*.59:key==='islands'?spray:0;
  const intensity=key==='islands'?spray:key==='caldera'?.19+.81*squall:.27+squall*.73;
  const shock=key==='harbour'?Math.pow(max(0,cos((u+144)*.0062)),60):0;
- const vent=(u-397+2472)%1648;
- return {def,key,idx,origin,wind,squall,spray,rain,intensity,shock,
-  pan:key==='islands'?(vent<412||vent>1236?-1:1)*.81:sin(u*.01)*.78}
+
+ return {map,def,key,idx,origin,wind,squall,spray,rain,intensity,shock,
+  pan:key==='islands'?side*.81:sin(u*.01)*.78}
 }
 Rift.conditions=conditions;
 // Split a textured quadrilateral along its shorter axis. Extend the clipping
@@ -121,7 +124,7 @@ function crags(c,v,wx,bank,s){
 }
 // Falling streams accelerate under gravity. The turbulent plume drifts downwind.
 function cascade(c,v,x,z,height,type,alpha){
- const a=v.at(x,-4.5,z);
+ const a=v.at(x,-.16,z);
  if(a[0]<-14*a[2]||a[0]>v.w+14*a[2])return;
  const P=a[2],hot=type==='caldera',time=v.t,dir=x>0?-1:1;
  c.save();c.translate(a[0],a[1]);c.rotate(v.bank);c.scale(dir*P,P);
@@ -181,26 +184,23 @@ function shore(c,v,r,land,wx){
     }
     continue
    }
-   if(node.y>8&&d<140&&d>0&&k===0&&i%4===0){
-    land.stamp(c,v,'banks',k,node.x+s*4.8,node.y-3.9,z,10+a*9,
-     {flip:-s,opacity:visible*soft((140-d)/50),squash:.59+.42*v1})
-   }
-   if(i%3===0&&a<.75){
+   // Root the tree groups at the waterline. A flat sprite base on an
+   // uneven high ridge can show daylight underneath when the view banks.
+   if(i%3===0&&a<(k===0?.84:.75)){
     const size=12+u*13+(k===2?6:0);
     let dist=11.88+size*.5+(b*7)+(node.y<0?6:0);
     const factor=k===3||k===2?.87:1.1;
-    land.stamp(c,v,'banks',k,s*dist,-4.63,z,size,{flip:-s,opacity:visible*(polar?.63:1),reflect:.56,squash:(.75+v1*.6)*factor});
+    land.stamp(c,v,'banks',k,s*dist,-2.13,z,size,{flip:-s,opacity:visible*(polar?.63:1),reflect:.56,squash:(.75+v1*.6)*factor});
     if(k===3){
      let bb=v.at(s*(dist-.1*size),1,z);
      c.save();c.globalCompositeOperation='lighter';halo(c,bb[0],bb[1],bb[2]*10,'#ff5512',visible*(.31+.117*sin(i+v.t*5)),.77);c.restore()
     }
    }
    if(k===0||k===3){
-    const h=z-origin+idx*183-397,which=Math.round(h/824);
-    if(abs(h-824*which)<=4&&s===(which%2?1:-1)){
-      const zz=origin-idx*183+397+824*which;
-      land.stamp(c,v,'banks',k,s*33,-4.7,zz+7,39,{flip:-s,opacity:visible,reflect:.5,squash:1.02});
-      cascade(c,v,s*16.2,zz,23,key,visible)
+    for(const e of wx.map.spans)if(abs(z-e.z)<4.01&&s===e.side){
+      const width=e.width*(k===3?.67:1),x=s*(width*.5+10.7);
+      land.stamp(c,v,k===0?'cataract':'banks',k,x,-1.77,e.z,width,{flip:-s,opacity:visible,reflect:.45,squash:1.11});
+      cascade(c,v,x-s*7,e.z,31,key,.43*visible)
     }
    }
   }
@@ -224,12 +224,17 @@ class Scenery{
   const k=r.sector,D=r.course||levels[k],key=D.theme,w=v.w,h=v.h,m=v.m;
   const sky=this.im[D.sky],mobile=w<h*1.09,ry=v.p-(r.mission?.from??k*3000);
   let viewH=h*(key==='ice'?.715:key==='polar'?.8:key==='canyon'?.782:mobile?.778:.804),viewW=max(w*1.17,viewH*sky.width/sky.height);
+  const map=Rift.passage(r),advance=clamp(ry/map.len),sweep=map.i%3===1?-1:1;
+  // The far horizon grows and drifts as the route crosses the valley.
+  const zoom=1+advance*(key==='harbour'?.32:.47)+(map.i%3)*.064;
+  viewW*=zoom;viewH*=zoom;
   let offset=(key==='islands'?(mobile?.115*sin(ry*.0024+1.88):-.016):0);
   if(mobile&&key==='canyon')offset=.165*Math.sin(.002*ry-1.26);
   if(mobile&&key==='polar')offset=.097*Math.sin(.00186*ry+.5);
-  let pan=(v.ox-w/2)*.36-v.aim*v.f*.56-v.x0*.0018*v.f+offset*viewW;
-  let mx=(viewW-w)*.5;
-  pan=clamp(pan,-mx+.034*w,mx-.034*w);
+  offset+=sweep*(advance-.33)*.174+.044*sin(map.i*2.37);
+  let pan=(v.ox-w/2)*.36-v.aim*v.f*.86-v.x0*.0018*v.f+offset*viewW;
+  let mx=(viewW-w)*.5,margin=Math.max(.034*w,Math.abs(v.b)*h*.61);
+  pan=clamp(pan,-mx+margin,mx-margin);
   let top=v.oy-viewH*D.shore,left=w/2+pan-viewW*.5;
   c.save();c.translate(v.ox,v.oy);c.rotate(v.bank);c.translate(-v.ox,-v.oy);
   c.drawImage(sky,0,0,sky.width,3,left,-h*.46,viewW,h*.46+top+1);c.drawImage(sky,left,top,viewW,viewH);
@@ -279,7 +284,7 @@ class Scenery{
   }
   const city=key==='harbour',warm=key==='islands';
   let start=floor((v.p-4)/89);
-  for(let j=start+10;j>=start;j--){
+  if(!this.mesh)for(let j=start+10;j>=start;j--){
    for(let s of [-1,1]){
     let rand=rng((j+2733)*93423+s*891521+3322*k);
     let z=89*j+rand()*49,d=z-v.p;
@@ -297,45 +302,30 @@ class Scenery{
    }
   }
   v.wx=conditions(r);v.light=1;
-  shore(c,v,r,this,v.wx);
-  let light=key==='islands'||key==='ice';
-  if(light){
-   c.save();c.globalCompositeOperation='lighter';
-   halo(c,v.ox,v.oy,h*.96,light?'#a1d7fc':'#9971b8',.135,.102);
-   c.restore()
+  if(!this.mesh)shore(c,v,r,this,v.wx);
+  else if(v.sun){
+    const side=v.sun[0]>v.ox?1:-1;
+    const [a,b,t]=map.zone(v.p+48,side),occlusion=[0,.16,.78,1,.44,.05];
+    v.light=1-.96*Rift.mix(occlusion[a],occlusion[b],t)
   }
-  // Span the full route. Keep each structure fixed in the landscape as the
-  // pilot crosses a 3 km boundary, including scenery behind the camera.
-  const base=v.p-ry;
-  const length=r.mission?.len||3000;
-  const shift=(r.mission?.j||0)*49;
-  const shape={islands:0,ice:1,polar:1,canyon:2,caldera:3}[key];
-  for(let block=floor((ry+600)/3000);block>=max(0,floor((ry-195)/3000));block--){
-   const start=block*3000;
-   if(shape!==undefined){
-    const arches=key==='canyon'?[220,794,1098,1776,2399]:[236,976,1890,2552];
-    for(let j=arches.length-1;j>=0;j--){
-      const at=arches[j]+start+shift+(block?63*sin(31*block+j*4):0);
-      if(at>length-170||D.spans.some(b=>abs(start+b-at)<145))continue;
-      let d=at-ry,z=base+at;
-      if(d>439||d<4-v.eye)continue;
-      let scale=(shape===0?75:shape===1?69:59)*(1+.13*sin(8*j+block*7));
-      let fade=soft((439-d)/208)*(key==='polar'?.65:1);
-      if(!v.closest||abs(d)<abs(v.p-v.closest))v.closest=z;
-      let flip=(j+block)%2===0?1:-1;
-      for(let depth of [7,3,0]){
-        this.stamp(c,v,'arch',shape,0,-5.3,z+depth,scale+depth*.32,{flip,opacity:fade*(depth?.57:1),reflect:depth?0:.53,squash:.83+.12*sin(j*19+block)});
-      }
+  const shape=terrain[key];
+  for(let j=map.vaults.length-1;j>=0;j--){
+    const {z,width,squash,flip,depth}=map.vaults[j],d=z-v.p;
+    if(d>680||d<-depth-50)continue;
+    const shadow=soft((24-d)/36)*soft((d+depth+22)/34);
+    v.shade=max(v.shade||0,shadow);v.light*=1-shadow;
+    const near=clamp(v.p,z,z+depth);
+    if(v.closest==null||abs(v.p-near)<abs(v.p-v.closest))v.closest=near;
+    if(!this.mesh)for(let dz of [depth,depth*.5,0]){
+     this.stamp(c,v,'arch',shape,0,-5.3,z+dz,width,{flip,opacity:soft((567-d)/247)*(key==='polar'?.65:1),reflect:dz?0:.53,squash})
     }
-   }
-   for(let a of D.spans){
-    let at=start+a;
-    if(at>length-160)continue;
-    let z=at+base;if(z>v.p-185&&z<v.p+594){
+  }
+  if(city)for(let j=map.spans.length-1;j>=0;j--){
+    const z=map.spans[j].z;
+    if(z>v.p-185&&z<v.p+594){
      if(!v.closest||abs(v.p-z)<abs(v.p-v.closest))v.closest=z;
      this.bridge(c,v,z,D)
     }
-   }
   }
  }
  bridge(c,v,z,D){
@@ -400,5 +390,5 @@ class Scenery{
  }
 }
 Rift.Scenery=Scenery;
-Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','causeway','banks','ledges'])];
+Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','causeway','banks','ledges','regatta','cataract'])];
 })();

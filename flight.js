@@ -27,7 +27,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+syms[k]+'</svg>';
 const btn=(a,t,style='flat',i='',label='')=>'<button data-do="'+a+'" class="'+style+'"'+(label?' aria-label="'+label+'"':'')+'>'+(i?icon(i):'')+t+'</button>';
 const circ=(a,i,l)=>btn(a,'','icon',i,l),fmt=n=>Math.round(n).toLocaleString('en-US'),km=z=>(z/1000).toFixed(2)+' km',tag=t=>'<div class="tag">'+t+'</div>',act=(a,t,i='play',style='')=>btn(a,t,'action '+style,i);
 const keys=new Set(),touch=matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0;
-let pref={pov:false,sound:true,music:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,haptic:true,open:0,diff:0,races:0,best:[0,0,0],far:0,combo:0,clears:0,day:0,daily:0};
+let pref={sensitivity:1,pov:false,sound:true,music:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,haptic:true,open:0,diff:0,races:0,best:[0,0,0],far:0,combo:0,clears:0,day:0,daily:0};
 try{let data=JSON.parse(localStorage.getItem('flinch.flight.1'));if(data?.best?.length===3)Object.assign(pref,data)}catch{}
 function save(){try{localStorage.setItem('flinch.flight.1',JSON.stringify(pref));return true}catch{return false}}
 let race,phase='loading',demo,renderer,time=0,previous=0,menuTime=0,quality=1,badFrames=0,ghost=new URLSearchParams(location.search).has('pilot')?Rift.rival():parse(new URLSearchParams(location.search).get('race')),type='run',difficulty=pref.diff,
@@ -65,10 +65,11 @@ function scoreSound(r){
  motors.forEach(({n,g,f,p},i)=>{
    if(i>=4){
     const swell=wx.intensity,thunder=wx.shock*(i===4?1.32:0);
-    const volume=air[i-2]*(.08+.92*swell)+thunder;
+    const spray=wx.key!=='harbour'&&i===5?.054+Math.abs(r.roll)*.19:0;
+    const volume=air[i-2]*(.08+.92*swell)+thunder+spray;
     g.gain.setTargetAtTime(volume*clamp(r.velocity*.006,.32,1.31),a.currentTime,i===4?.22:.087);
     f.frequency.setTargetAtTime(air[i-4]*(.56+.62*swell)*(jet?1.29:1),a.currentTime,.14);
-    if(p)p.pan.setTargetAtTime(clamp(wx.pan-r.x*.038,-.94,.94),a.currentTime,.103);
+    if(p)p.pan.setTargetAtTime(clamp(wx.pan-r.x*.038+(i===5?r.roll*.48:0),-.94,.94),a.currentTime,.103);
     return
    }
    let v=r.velocity*.004+.02*Math.abs(r.vx);
@@ -110,7 +111,7 @@ function sheet(p,body,back='home'){view(p,(back?'<div class="exit">'+circ(back,'
 function resetDemo(){
  demo=new Race(11119,0,null,0);demo.z=111;demo.time=.9;demo.x=.4;demo.target=0;menuTime=0;
 }
-const {chapters,stages,make,stars,goal,fleet,lane,laneX,sameLevelGhost}=Rift.Campaign;
+const {chapters,stages,make,stars,goal,fleet,sameLevelGhost}=Rift.Campaign;
 const query=new URLSearchParams(location.search),phone=()=>touch||innerWidth<741||(innerHeight<=490&&innerWidth<=1000);
 const benchmark=Rift.Campaign.challenge(),goldRun=Rift.Campaign.challenge(true);
 const expert=query.has('gold')&&goldRun,astra=expert||query.has('astra')&&benchmark;
@@ -134,7 +135,7 @@ function starTotal(){return progress.reduce((a,b)=>a+b,0)}
 if(!fleet[pref.craft]||fleet[pref.craft].at>unlocked())pref.craft=0;
 const starIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.2 7 1-5 5 1.1 7-6.1-3.4-6.1 3.4L7 14.2l-5-5 7-1Z"/></svg>';
 const starRow=n=>'<span aria-label="'+n+(n===1?' star':' stars')+'" class="medals">'+[1,2,3].map(x=>'<i class="'+(x<=n?'lit':'')+'">'+starIcon+'</i>').join('')+'</span>';
-const instructions=()=>phone()?'Tap or slide to a lit lane.':'Move your mouse or press 1, 2 or 3.';
+const instructions=()=>phone()?'Drag anywhere to steer or tap a ring.':'Drag to steer, click a ring or use the arrow keys.';
 const shipImage=i=>(i?21+i:'wing')+'.webp';
 const featureName=r=>r.course?.name||worlds[r.sector];
 const courseDist=r=>r.z-(r.mission?.from||0);
@@ -227,10 +228,10 @@ function missionResults(){
 
 function help(){
  sheet('help',tag('Pilot briefing')+'<h1>How to fly</h1><div class="stack">'+[
-  ['wheel',instructions()+(phone()?' The filled button shows your lane.':' You can also use the arrow keys.')],
+  ['wheel',instructions()+' Lift to hold your line. Drag again from anywhere.'],
   ['flag','Finish to unlock the next level. Meet its bonus goal for two stars. Do both without damage for three.'], 
   ['ring','Aim the center of the ship through the cyan rings. A string of clean passes multiplies your score.'],
-  ['power','When two lanes light up, choose either ring. The smaller gold ring adds 1,000 points and fully charges Phase.'],
+  ['power','At a fork, choose either ring. The smaller gold ring adds 1,000 points and fully charges Phase.'],
   ['close','Red walls cost one life. A close shave slows time. Cross a world portal to repair one life.'],
   ['power','Three rings charge Phase. Tap the glowing button or press Space to blast through walls and score double.'],
   ['records','Beat rival pilots on points. A streak of clean passes is worth more than raw speed.'],
@@ -262,8 +263,9 @@ function mergeSave(){
  home();notice(kept?'Progress added':'Progress added for this session only')
 }
 function settings(){
+ const sensitivity=pref.sensitivity===1.32?'Quick':pref.sensitivity===.77?'Precision':'Standard';
  let switches=[['sound','Sound'],['music','Music'],['pov','Cockpit view'],['motion','Camera effects']];if(navigator.vibrate)switches.push(['haptic','Vibration']);
- sheet('settings',tag('Flight deck')+'<h1>Settings</h1><div class="stack">'+switches.map(([k,t])=>'<button class="toggle" aria-pressed="'+pref[k]+'" data-do="opt-'+k+'"><span>'+t+'</span><b class="'+(pref[k]?'aqua':'pale')+'">'+(pref[k]?'On':'Off')+'</b></button>').join('')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'Exit full screen':'Full screen','toggle','full'):'')+btn('transfer','Move progress','toggle','share')+act('home','Done','')+'<a class="flat" href="classic.html">Play the original tap game</a></div>')
+ sheet('settings',tag('Flight deck')+'<h1>Settings</h1><div class="stack">'+btn('sensitivity','<span>Steering</span><b class="aqua">'+sensitivity+'</b>','toggle')+switches.map(([k,t])=>'<button class="toggle" aria-pressed="'+pref[k]+'" data-do="opt-'+k+'"><span>'+t+'</span><b class="'+(pref[k]?'aqua':'pale')+'">'+(pref[k]?'On':'Off')+'</b></button>').join('')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'Exit full screen':'Full screen','toggle','full'):'')+btn('transfer','Move progress','toggle','share')+act('home','Done','')+'<a class="flat" href="classic.html">Play the original tap game</a></div>')
 }
 function stat(a,b){return '<div><div class="tiny">'+a+'</div><div class="number">'+b+'</div></div>'}
 function records(){
@@ -298,9 +300,8 @@ function start(which,sector=0,replay=false){
 }
 function prepare(resume){
  let r=race;
- if(!resume)chosen=0;
- let controls='<div class="lanePad" id="lanePad" aria-label="Steering">'+[-1,0,1].map(n=>'<button type="button" data-lane="'+n+'" aria-label="'+['Left','Center','Right'][n+1]+' lane"><svg viewBox="0 0 24 24" aria-hidden="true">'+(n===0?'<path d="M5 15 12 8 19 15"/><path d="M12 9v12"/>':n===-1?'<path d="M14 5 7 12 14 19M7 12h15"/>':'<path d="m10 5 7 7-7 7M17 12H2"/>')+'</svg><small>'+['Left','Center','Right'][n+1]+'</small></button>').join('')+'</div>';
- view('fly','<div class="full cockpit" id="air" aria-label="Flight controls"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+(r.splits?r.splits.map(z=>'<b style="left:'+100*(z-r.mission.from)/r.mission.len+'%"></b>').join(''):r.mission?'':splits)+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments">'+controls+'<div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
+ if(!resume)helm.reset();
+ view('fly','<div class="full cockpit" id="air" aria-label="Drag anywhere to steer or tap the ring"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+(r.splits?r.splits.map(z=>'<b style="left:'+100*(z-r.mission.from)/r.mission.len+'%"></b>').join(''):r.mission?'':splits)+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments"><div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
  intro=resume?.65:r.mission?1.57:1.26;movement=0;headUntil=0;why='';startEmitted=false;previous=performance.now();
  engine();synth.tone(62,427,0,.8,.18,'triangle',.69);synth.tone(390,1100,0,1.17,.25,'wind',.99);paintHUD();
 }
@@ -311,42 +312,33 @@ function paintHUD(){
  set('km',km(courseDist(r))+(s?' / '+km(s.len):''));
  if(s&&type!=='invitation'){
   let [val,need,word]=goal(r);
-  set('target',s.kind==='rival'?s.goal+' '+fmt(r.pacer.score):(s.kind==='rings'?'Rings':s.kind==='chain'?'Streak':'Phase')+' '+val+' / '+need);
+  set('target',s.kind==='rival'?s.goal+' '+fmt(r.pacer.score):(s.kind==='rings'?'Rings':s.kind==='chain'?'Streak':'Phase')+' '+val+(val>=need?' ✓':' / '+need));
  }else set('target',r.ghost?(type==='invitation'&&finalInvite?r.ghost.label+' ':r.ghost.bot?'BOT ':'RIVAL ')+fmt(r.ghost.score):km(finish).toUpperCase());
- const padEl=$('lanePad'),g=r.list[r.i],active=chosen??Math.round(r.target/4.9),dir=g?Math.round(g.x/4.9):99;
- const alt=g?.gold===undefined?99:Math.round(g.gold/4.9),state=active+':'+dir+':'+alt;
- if(padEl.dataset.last!==state){
-    padEl.dataset.last=state;
-    for(let b of padEl.children){
-      b.setAttribute('aria-pressed',String(+b.dataset.lane===active));
-      b.classList.toggle('next',+b.dataset.lane===dir);
-      const gold=+b.dataset.lane===alt;
-      b.classList.toggle('gold',gold);
-      b.querySelector('small').textContent=gold?'Gold': ['Left','Center','Right'][+b.dataset.lane+1];
-      b.setAttribute('aria-description',gold?'Gold · 1,000 extra points and full Phase':+b.dataset.lane===dir?'Blue ring':'')
-    }
- }
+ const g=r.list[r.i];
  $('progress').style.transform='scaleX('+courseDist(r)/(s?.len||finish)+')';
+ if(s)Rift.chart?.(r,$('progress'));
  if($('hull').dataset.lives!=r.hull){$('hull').dataset.lives=r.hull;$('hull').innerHTML=Array.from({length:r.maxHull},(_,i)=>'<span class="'+(i<r.hull?'on'+(r.hull===1?' danger':''):'')+'"></span>').join('')}
- set('speed',Math.round(intro?0:r.velocity*3.6));set('streak',r.combo>1?r.combo+' STREAK · ×'+Math.min(5,1+Math.floor(r.combo/4)):'Velocity');
+ set('speed',Math.round(r.velocity*3.6));set('streak',r.combo>1?r.combo+' STREAK · ×'+Math.min(5,1+Math.floor(r.combo/4)):'Velocity');
  const ready=r.charge===3,boost=r.warp>0,mode=boost?'active':ready?'ready':'';
  set('charge',boost?'Phase '+r.warp.toFixed(1)+' s':ready?phone()?'Tap to phase':'Phase · Space':'Phase '+r.charge+' / 3');
  $('power').className='power '+mode;
+ $('power').setAttribute('aria-disabled', String(!ready||boost));
  if($('cells').dataset.n!=r.charge){$('cells').dataset.n=r.charge;$('cells').innerHTML=[0,1,2].map(j=>'<i class="'+(j<r.charge?'charged':'')+'"></i>').join('')}
  let message=intro>0?'<span class="aqua">'+(r.time>0?'Resume':s?s.name:'Ready')+'</span><small>'+(type==='invitation'?'Beat '+fmt(r.ghost.score)+' points':s&&s.i>0?stepHint(s):instructionLine())+'</small>':r.newSector>0?'<span class="aqua">'+worlds[k]+'</span><small>+1 life · +1,000</small>':headUntil>r.time?why:'';
  let key=message;if($('stamp').dataset.content!==key){$('stamp').innerHTML=message;$('stamp').dataset.content=key}
- let hint=r.time<2.5?(phone()?'Tap the lane with the blue light':instructionLine()):r.time<4.62?'Blue rings score. Red walls hurt.':ready&&r.time<9?(phone()?'Tap Phase to smash through walls':'Space breaks through walls'):r.time<6.3&&r.charge?'Three rings charge Phase':'';
- if(type==='invitation')hint=r.time<3.6?(phone()?'Tap the lane with the blue light':instructionLine()):ready?(phone()?'Tap Phase to smash through walls':'Press Space to break walls'):'';
+ let hint=r.time<2.5?'Drag anywhere or tap a ring':r.time<4.62?'Blue rings score. Red walls hurt.':ready&&r.time<9?(phone()?'Tap Phase to smash through walls':'Space breaks through walls'):r.time<6.3&&r.charge?'Three rings charge Phase':'';
+ if(type==='invitation')hint=r.time<3.6?'Drag anywhere or tap a ring':'';
  else if(s&&s.i>0)hint=r.time<3.6?stepHint(s):ready&&s.kind==='phase'?(phone()?'Tap Phase now':'Press Space for Phase'):'';
- if(ready&&r.time>=3.6&&(r.phaseUses===0||s?.kind==='rival'||type==='invitation')){
+ if(intro<=0&&r.time<2.65&&!helm.finger?.drag)hint='Drag anywhere or tap a ring';
+ if(ready&&r.time>=3.6&&r.time<8.2&&(r.phaseUses===0||s?.kind==='rival'||type==='invitation')){
    hint=phone()?'Tap Phase for 2× ring points':'Space for 2× ring points';
  }
- if(boost&&s)hint='Phase · 2× points · Smash walls';
+ if(boost&&s)hint='Phase · 2× points';
  if(r.splits){
    const mark=r.splits.findIndex(z=>r.z>=z&&r.z-z<r.velocity*.95);
    if(mark>=0)hint=mark?'Final sprint':'Sector 2 of 3';
  }
- const fork=alt!==99&&intro<=0;
+ const fork=g?.gold!==undefined&&intro<=0;
  if(fork)hint='Gold +1,000 · Full Phase';
  $('cue').classList.toggle('fork',fork);
  set('cue',intro>0?'':hint)
@@ -403,15 +395,14 @@ async function copy(native,progressLink=false){
  let input=$('link'),url=input.value;
  try{if(native)await navigator.share(progressLink?{title:'FLINCH · My progress',url:input.value}:{title:'FLINCH',text:'I made it '+km(courseDist(race))+' in FLINCH and scored '+fmt(race.pts)+'. Race my ghost!',url});else{await navigator.clipboard.writeText(url);notice(progressLink?'Progress link copied':'Race link copied')}}catch(e){if(e.name==='AbortError')return;input.focus();input.select();try{if(document.execCommand('copy'))return notice('Race link copied')}catch{}notice('Select the link to copy it')}
 }
-const actions={campaign,transfer,mergeSave,goldDuel(){location.assign('?gold')},copySave:()=>copy(false,true),shareSave:()=>copy(true,true),challenge(){location.assign('?astra')},quick,hangar,camera:toggleCamera,film:cinema,bot(){guest=null;ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>guest?launch(guestIndex,guest):start('ghost'),again:()=>race.mission?launch(race.mission.i,type==='invitation'?guest:null):start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
+const actions={sensitivity(){pref.sensitivity=pref.sensitivity===1?1.32:pref.sensitivity===1.32?.77:1;save();settings()},campaign,transfer,mergeSave,goldDuel(){location.assign('?gold')},copySave:()=>copy(false,true),shareSave:()=>copy(true,true),challenge(){location.assign('?astra')},quick,hangar,camera:toggleCamera,film:cinema,bot(){guest=null;ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>guest?launch(guestIndex,guest):start('ghost'),again:()=>race.mission?launch(race.mission.i,type==='invitation'?guest:null):start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
  phase(){if(!race.activate()&&race.warp<=0)notice('Charge Phase with 3 blue rings or 1 gold')},
  sound(){pref.sound=!pref.sound;save();home();if(pref.sound)synth.click()},
  async full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();settings()}catch{notice('Full screen isn’t available here')}},
  reload(){location.reload()}
 };
 hud.addEventListener('click',e=>{
- const p=e.target.closest('[data-lane]');
- if(p&&phase==='fly'){if(!e.detail)chooseLane(Number(p.dataset.lane));return}
+ if(e.target.closest('[aria-disabled=true]'))return;
  let el=e.target.closest('[data-do]');if(!el||el.disabled)return;
  let a=el.dataset.do;if(a!=='sound'&&a!=='pause'&&a!=='phase')synth.click();
  if(a.startsWith('go-')){launch(+a.slice(3));return}
@@ -422,48 +413,36 @@ hud.addEventListener('click',e=>{
  else if(a.startsWith('opt-')){let k=a.slice(4);pref[k]=!pref[k];save();settings()}
  else actions[a]?.();
 });
-let steering=null,chosen=null,shut=false,missing=false,wasHidden=false;
-const instructionLine=()=>phone()?'Tap left, center or right':'Mouse or 1 / 2 / 3 to steer';
+let shut=false,missing=false;
+const helm=new Rift.Helm();
+const instructionLine=()=>'Drag anywhere to steer';
 function chooseLane(n){
  if(!race||phase!=='fly')return;
- chosen=n;
- race.target=laneX(chosen,race.list[race.i]);
- movement=race.time;
+ helm.keyboard(race,n);movement=race.time
 }
 function resetFinger(){
- steering=null;keys.clear()
+ if(helm.finger)helm.finger=null;
+ keys.clear()
 }
-function laneDown(e){
+function onDeck(e){
  if(phase!=='fly'||e.button>0)return;
- let b=e.target.closest('button');
- if(b&&!b.hasAttribute('data-lane')||steering)return;
- const bar=e.target.closest('.lanePad');
- // The entire racing surface, including the cockpit, can be used one-handed.
- const rect=bar?bar.getBoundingClientRect():{left:0,width:innerWidth};
- steering={id:e.pointerId,left:rect.left,w:rect.width};
+ const b=e.target.closest('button');
+ if(b&&(b.id!=='power'||race.charge===3&&race.warp<=0))return;
+ if(!helm.begin(race,e.pointerId,e.clientX,e.clientY,innerWidth,innerHeight,!pref.motion,pref.sensitivity))return;
+ keys.clear();
  try{$('air').setPointerCapture(e.pointerId)}catch{}
  if(e.cancelable)e.preventDefault();
- chooseLane(bar&&b?Number(b.dataset.lane):lane(e.clientX,rect.left,rect.width));
  if(synth.a?.state==='suspended'&&pref.sound)synth.wake()
 }
-function aim(e){
- if(phase!=='fly')return;
- if(steering){
-   if(steering.id!==e.pointerId)return;
-   let f=(e.clientX-steering.left)/steering.w;
-   let n=lane(e.clientX,steering.left,steering.w);
-   if(n!==chosen&&Math.abs(f-(1.5+chosen)/3)>.184)chooseLane(n);
-   if(e.cancelable)e.preventDefault();
-   return
- }
- if(e.pointerType!=='mouse'||e.target.closest('button')||e.clientY>innerHeight*.86||e.clientY<innerHeight*.11)return;
- const n=lane(e.clientX,0,innerWidth);
- if(n!==chosen&&Math.abs(e.clientX/innerWidth-(1.5+chosen)/3)>.184)chooseLane(n)
+function onDrag(e){
+ if(phase!=='fly'||helm.finger?.id!==e.pointerId)return;
+ helm.move(race,e.pointerId,e.clientX,e.clientY);
+ if(e.cancelable)e.preventDefault()
 }
-hud.addEventListener('pointerdown',laneDown,{passive:false});
-hud.addEventListener('pointermove',aim,{passive:false});
-for(let k of ['pointerup','pointercancel','lostpointercapture'])hud.addEventListener(k,e=>{
- if(steering&&e.pointerId===steering.id)steering=null
+hud.addEventListener('pointerdown',onDeck,{passive:false});
+hud.addEventListener('pointermove',onDrag,{passive:false});
+for(const k of ['pointerup','pointercancel','lostpointercapture'])hud.addEventListener(k,e=>{
+ if(phase==='fly')helm.end(race,e.pointerId,e.clientX,e.clientY,k!=='pointerup')
 });
 hud.addEventListener('contextmenu',e=>{if(phase==='fly')e.preventDefault()});
 hud.addEventListener('touchmove',e=>{if(phase==='fly'&&e.cancelable)e.preventDefault()},{passive:false});
@@ -501,6 +480,7 @@ addEventListener('blur',resetFinger);
 addEventListener('pagehide',freeze);addEventListener('pageshow',thaw);
 document.addEventListener('visibilitychange',()=>document.hidden?freeze():thaw());
 function resize(){
+ if(helm.finger&&helm.finger.width!==innerWidth)resetFinger();
  if($('steerText'))$('steerText').textContent=instructions();
  if(!renderer)return;let w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),m=w*h;
  let a=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?1980000*quality:647000)/m));
@@ -514,7 +494,7 @@ function resize(){
 addEventListener('resize',resize);
 bg.addEventListener('webglcontextlost',e=>{e.preventDefault();missing=true;freeze()});
 bg.addEventListener('webglcontextrestored',()=>{renderer=new Velocity(bg,fx,images);resize();missing=false;thaw()});
-let gesture=false,crash=0;
+let crash=0;
 function tick(t){
  requestAnimationFrame(tick);if(!renderer||document.hidden||shut)return;
  if(phase==='theater'){film.step(t,waitResize);waitResize=false;previous=t;return}
@@ -526,19 +506,22 @@ function tick(t){
   badFrames=clamp(badFrames+(gap>30&&gap<150?1:gap<22?-.52:0),-80,25);
   if(quality>.48&&badFrames>=25){quality=+(quality-.18).toFixed(2);badFrames=0;resize()}
   else if(quality<1&&badFrames<=-80){quality=+(quality+.18).toFixed(2);badFrames=0;resize()}
-  if(intro>0)intro=Math.max(0,intro-dt);
+  if(intro>0){
+    intro=Math.max(0,intro-dt);
+    race.x+=(race.target-race.x)*(1-Math.exp(-dt*17));
+  }
   else{
    if(!startEmitted){startEmitted=true;synth.tone(139,43,0,.41,.53);synth.tone(600,2900,0,.7,.43,'wind',.41)}
    let left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD');
-   if((left||right)&&race.time-movement>.32)chosen=Number(right)-Number(left);
-   if(chosen!==null)race.target=laneX(chosen,race.list[race.i]);
+   if((left||right)&&race.time-movement>.32)helm.keyboard(race,Number(right)-Number(left));
+   helm.apply(race);
    let n=Math.ceil(dt*120);
    for(let i=0;i<n;i++)race.step(dt/n);
    scoreSound(race);race.events.splice(0).forEach(message);
    if(!race.mission&&!practicing&&race.sector>pref.open){pref.open=race.sector;save()}
   }
   paintHUD();
-  renderer.frame(race,false,!pref.motion);
+  renderer.frame(race,false,!pref.motion,true);
   if(intro<=0)film.capture(race);
   if(race.over){phase='landing';crash=.63}
  }else if(phase==='landing'){

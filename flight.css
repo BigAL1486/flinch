@@ -272,24 +272,8 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
 @media(any-pointer:coarse),(max-width:740px),(max-height:490px) and (max-width:1000px){
  .cockpit .instruments{pointer-events:none;display:flex;align-items:end;justify-content:space-between;gap:9px;left:max(13px,env(safe-area-inset-left));right:max(13px,env(safe-area-inset-right));bottom:calc(var(--bot) + 7px)}
 }
- .cockpit .lanePad{display:flex;position:relative;pointer-events:auto;align-items:center;padding:4px;background:#030b19cc;border:1px solid #eafcff59;border-radius:16px;backdrop-filter:blur(8px);flex:1;width:62%;max-width:301px;gap:3px}
- .lanePad button{flex:1;height:clamp(50px,7.5vh,66px);background:#6086ad1c;color:#deefff;position:relative;border-radius:11px;transition:background 80ms;display:flex;align-items:center;justify-content:center}
- .lanePad svg{width:25px;height:25px;margin-top:4px;stroke-width:2.5}
- .lanePad button[aria-pressed=true]{background:#f2fbff;color:#0b1526}
- .lanePad button:before{content:"";height:4px;width:57%;border-radius:12px;position:absolute;top:5px;left:21.5%;background:#a0c8e626}
- .lanePad button.next{box-shadow:inset 0 0 0 2px #52fff4;background:#155f78a1}
- .lanePad button.next[aria-pressed=true]{background:#c4fff9;color:#001327}
- .lanePad button.next:before{background:#2dfffa;box-shadow:0 0 11px #02ffff}
- .lanePad button.next[aria-pressed=true]:before{background:#0099b4}
- .lanePad button.gold{box-shadow:inset 0 0 0 2px #ffbe39;background:#703d0caa;color:#ffe589}
- .lanePad button.gold[aria-pressed=true]{background:#ffdd78;color:#241601}
- .lanePad button.gold:before{background:#ffdc69;box-shadow:0 0 12px #ffaa28}
- .lanePad button.gold[aria-pressed=true]:before{background:#995507}
- .lanePad button:hover,.lanePad button:active{transform:none}
 @media(max-width:379px){.brand .strap{letter-spacing:.28em}.brand .strap:before,.brand .strap:after{max-width:10vw}}
 @media(min-width:741px) and (min-height:491px) and (any-pointer:fine) and (not (any-pointer:coarse)){
- .cockpit .lanePad{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:clamp(212px,31vw,295px)}
- .lanePad button{height:clamp(49px,7vh,62px)}
  .cockpit #cue{bottom:calc(var(--bot) + 10px + clamp(61px,8.6vh,79px));font-size:clamp(12px,1.85vh,16px);padding:6px 12px}
  .cockpit .power{border-radius:14px;clip-path:none;border:1px solid #ffffff5c;height:clamp(59px,7.8vh,72px)}
 }
@@ -312,7 +296,6 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
  .atlasFoot{padding:6px 0 10px}
  .region{min-height:201px}
  .garage{height:39px}
- .lanePad{max-width:224px!important}
  .cockpit .speed{bottom:72px}
  #cue{bottom:11vh;width:auto;max-width:33vw;font-size:12px}
  .instruments{bottom:10px!important}
@@ -321,9 +304,6 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
 @media(prefers-reduced-motion:reduce){.award .medals i.lit svg{animation:none}}
 
 
-.lanePad button{flex-direction:column;gap:2px}
-.lanePad button svg{width:22px;height:22px;margin-top:7px}
-.lanePad small{font-size:9px;letter-spacing:.07em;line-height:1.07;text-transform:uppercase;font-weight:850}
 @media(max-aspect-ratio:6/5){
  .cockpit #cue{bottom:auto;top:calc(var(--top) + 100px);font-size:clamp(11px,3.3vw,14px);line-height:1.15;padding:7px 11px;max-width:94vw}
  .cockpit .stamp{top:max(24%,calc(var(--top) + 141px));font-size:min(5.4vh,10vw)}
@@ -347,7 +327,6 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
  .cockpit .power{width:91px;padding-inline:4px}
  .cockpit .power .label{letter-spacing:0;font-size:10px}
  .cockpit .instruments{left:9px;right:9px;gap:6px}
- .lanePad small{font-size:8px}
 }
 
 .stage{gap:5px;min-height:97px}
@@ -357,3 +336,24 @@ button.stageTicker{border-block:1px solid #fff4;width:100%;padding:11px 4px;just
 .startSpeed{font:italic 800 17px/1.15 Arial;color:var(--glow);margin:10px auto 0}
 @media(max-width:790px){.stage small{font-size:clamp(9px,2.5vw,12px)}.stage{gap:4px}}
 @media(max-width:350px){.stage small{font-size:8px}.stage strong{font-size:9px}}
+/* The whole view is a touch surface. Keep instruments along the safe edges. */
+.cockpit .speed{position:static;display:block}
+.cockpit .power{margin-left:auto}
+.cockpit .power[aria-disabled=true]{pointer-events:none}
+.cockpit .power:not(.ready){background:linear-gradient(140deg,#071a27a6,#030f19ad);border-color:#d2fbff40}
+.cockpit .power.active{background:#480e86b5}
+.cockpit .instruments{bottom:max(15px,calc(env(safe-area-inset-bottom) + 6px))}
+#air .icon{min-width:40px;min-height:40px}
+#air .speed,#air .chrome,#air .track{text-shadow:0 2px 5px #010310,0 0 14px #010618bf}
+@media(min-width:741px) and (min-height:491px){
+ .cockpit #cue{bottom:calc(var(--bot) + 11px)}
+}
+@media(max-aspect-ratio:6/5) and (min-height:491px){
+ .cockpit #cue{bottom:auto;top:calc(var(--top) + 102px)}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .cockpit .track{top:max(12px,env(safe-area-inset-top));width:28vw}
+ .cockpit .power{height:46px;width:112px;padding:7px 10px;gap:4px}
+ .cockpit .speed .number{font-size:26px}
+ .cockpit #cue{max-width:43vw}
+}

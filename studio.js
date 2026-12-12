@@ -3,7 +3,7 @@
 'use strict';
 const {min,max,floor,round}=Math;
 const fmt=n=>round(n).toLocaleString('en-US'),clock=t=>floor(t/60)+':'+String(floor(t)%60).padStart(2,'0');
-const continuous='time x z roll velocity warp slow hit flash gleam port flick ghostX ghostZ'.split(' ');
+const continuous='time x z roll vx velocity warp slow hit flash gleam port flick ghostX ghostZ'.split(' ');
 const record=[...continuous,...'combo i pts sector won rings golds charge near hull'.split(' ')];
 function type(){
  if(!globalThis.MediaRecorder||!HTMLCanvasElement.prototype.captureStream||!MediaRecorder.isTypeSupported)return '';
@@ -107,7 +107,7 @@ class Reel{
   };
   const aqua='#6cfff5',edge=K*.052;
   text('FLINCH',edge,edge+K*.047,.064);text('R I F T   R A C E R',edge,edge+.081*K,.0175,aqua);
-  text(Rift.worlds[r.sector].toUpperCase(),w-edge,edge+.029*K,.03,'#fff','right');
+  text((r.course?.name||Rift.worlds[r.sector]).toUpperCase(),w-edge,edge+.029*K,.03,'#fff','right');
   text(round(r.velocity*3.6)+' KM/H',w-edge,edge+.068*K,.028,aqua,'right');
   text(photo?'BEAT MY GHOST':r.warp?'PHASE SHIFT':r.combo+'×  STREAK',edge,h-edge-K*.095,.026,aqua);
   text(fmt(photo?this.race.pts:r.pts),edge,h-edge,.088);

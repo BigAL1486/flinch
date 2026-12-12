@@ -144,13 +144,16 @@ class View {
    let a=this.p=r.z,s=this.s=calm?0:1;
    this.w=w;this.h=h;this.m=min(w,h);this.t=r.time;
    this.bend=r.mission?.bend??1;this.shift=r.mission?.shift??0;
-   this.first=!!r.pov&&!menu; this.x0=this.bend*center(a+this.shift)+r.x*(this.first?.965:menu?.84:.49);this.y0=height(a);
-   this.aim=this.bend*slope(a+this.shift+15);this.tilt=0;
-   this.bank=s*(-r.roll*.157+.177*(this.bend*slope(a+this.shift+68)-this.aim)+r.hit*.037*sin(this.t*69));
+   this.first=!!r.pov&&!menu; this.x0=this.bend*center(a+this.shift)+r.x*(this.first?.965:menu?.84:.455);this.y0=height(a);
+   // Face the chord through the next turn so the visible opening agrees with
+   // steering even as a tight corner moves under the camera.
+   const q=a+this.shift;
+   this.aim=this.bend*(menu?slope(q+15):(center(q+90)-center(q))/90);this.tilt=0;
+   this.bank=s*(-r.roll*.117+.177*(this.bend*slope(a+this.shift+68)-this.aim)+r.hit*.037*sin(this.t*69));
    this.c=cos(this.bank);this.b=sin(this.bank);
    this.f=min(h*(this.first?.865:1.064),w*1.51)*(1-.129*s*min(r.warp,1));
    this.eye=this.first?6:17;this.elev=this.first?2.62:1.82+(menu?(w<h*1.2?.16:.205):.294)*h*this.eye/this.f;
-   this.ox=w*(menu&&w>h*1.2?.663:.5)+r.hit*this.m*.018*cos(94*this.t)*s;this.oy=h*((this.first?.471:menu?.449:.451)+.008*sin(a*.011))+r.hit*this.m*.024*sin(138*this.t)*s;
+   this.ox=w*(menu&&w>h*1.2?.663:.5)+r.hit*this.m*.018*cos(94*this.t)*s;this.oy=h*((this.first?.471:menu?.449:.443)+.008*sin(a*.011))+r.hit*this.m*.024*sin(138*this.t)*s;
  }
  at(x,y,z) {
    let delta=z-this.p,D=max(1.75,delta+this.eye),s=this.f/D;
@@ -173,12 +176,13 @@ class Pilot {
      const pulse=r.gleam>0?1:r.flash>0?.5:0;
      const tint=r.gleam>0?[1,.52,.08]:jet?[.94,.34,1]:r.flash>0?[.2,1,1]:
        sky==='caldera'?[1,.27,.06]:sky==='harbour'?[.85,.47,.91]:sky==='islands'||sky==='canyon'?[1,.75,.39]:[.45,.84,1];
-     const exposure=daylight?.88+.093*cos(t*.91)+.038*sin(r.z*.062):.714+.106*(wx?.shock||0);
-     const glint=pulse*.5+(daylight?.53:.27);
+     const shade=view?.shade||0;
+     const exposure=(daylight?.89+.06*cos(t*.91)+.046*sin(r.z*.062):.714+.106*(wx?.shock||0))*(1-.36*shade);
+     const glint=pulse*.48+(daylight?.58:.31)*(1-.89*shade);
      a.begin();
      a.model(21+(r.craft||0),{x:310,y:210,r:274,yaw:-roll*.48,pitch:.055+.035*sin(t*4),spin:0,time:t,ms:0,light:exposure+(jet?.21:0),lens:.17,tint,glint,azimuth:clamp((view?.sun?.[0]??x)-x,-width,width)*.37/width-.037});
      a.finish();
-     if(view&&sky!=='canyon'){
+     if(view){
        const q=view.at(r.x,-1.45,r.z),strength=sky==='harbour'?.25:sky==='islands'?.18:.126;
        c.save();c.rotate(-roll*.79);c.translate(q[0]-x,q[1]-y);c.scale(1,-.77);c.rotate(roll*.79);
        for(let n=0;n<14;n++){
