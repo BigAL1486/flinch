@@ -4,12 +4,178 @@
 const {abs,min,max,sin,cos,sqrt,PI,floor}=Math;
 const {rng,soft,clamp,levels,skies,TAU,halo,flare,line,poly}=Rift;
 const props={
+ banks:['banks',[[0,0,627,616],[629,0,625,622],[0,628,624,613],[629,630,625,613]]],
  islands:['islets',[[81,0,603,499],[768,0,768,488],[0,515,790,463],[795,504,741,497]]],
  ice:['floes',[[0,0,758,479],[761,0,775,480]]],
  caldera:['floes',[[0,490,706,516],[709,519,827,487]]],
  harbour:['dock',[[0,0,752,480],[759,0,777,483],[0,486,752,511],[760,520,776,473]]],
  arch:['causeway',[[3,8,615,584],[636,3,617,586],[0,630,620,575],[631,625,622,586]]]
 };
+// The near shore is a strip of sloping, textured, three-dimensional rock faces.
+// Shape, spray and audio are functions of course distance, even in a scrubbed replay.
+const terrain={islands:0,ice:1,polar:1,canyon:2,caldera:3};
+function conditions(r){
+ const def=r.course||levels[r.sector],key=def.theme,idx=r.mission?.j??0;
+ const origin=r.mission?.from??r.sector*3000;
+ const u=r.z-origin+idx*183,wind=.5+.5*sin(u*.015+1.2*sin(.003*u));
+ const squall=soft((wind-.24)*1.46);
+ const shower=(u-397+824)%824;
+ const fall=Math.min(shower,824-shower),spray=1-soft(fall/132);
+ const rain=key==='harbour'?.41+squall*.59:key==='islands'?spray:0;
+ const intensity=key==='islands'?spray:key==='caldera'?.19+.81*squall:.27+squall*.73;
+ const shock=key==='harbour'?Math.pow(max(0,cos((u+144)*.0062)),60):0;
+ const vent=(u-397+2472)%1648;
+ return {def,key,idx,origin,wind,squall,spray,rain,intensity,shock,
+  pan:key==='islands'?(vent<412||vent>1236?-1:1)*.81:sin(u*.01)*.78}
+}
+Rift.conditions=conditions;
+// Split a textured quadrilateral along its shorter axis. Extend the clipping
+// edge by a fraction of a pixel to close hairline cracks on high-density screens.
+function facet(c,p,q,a,b,texture,x,y,width,height){
+ function tri(A,B,D,x,y,w,h){
+   const l=(A[0]+B[0]+D[0])/3,t=(A[1]+B[1]+D[1])/3;
+   const edge=(P,first)=>{
+    let X=P[0]-l,Y=P[1]-t,f=.98/max(1,Math.hypot(X,Y));
+    c[first?'moveTo':'lineTo'](P[0]+X*f,P[1]+Y*f)
+   };
+   c.save();c.beginPath();edge(A,true);edge(B);edge(D);c.closePath();c.clip();
+   c.setTransform((B[0]-A[0])/w,(B[1]-A[1])/w,(D[0]-A[0])/h,(D[1]-A[1])/h,A[0],A[1]);
+   // Sample only the local portion. The atlas has mirrored consecutive spans.
+   const sx=min(x,x+w),sy=min(y,y+h);
+   c.drawImage(texture,sx-2,sy-2,abs(w)+4,abs(h)+4,sx-x-2,sy-y-2,abs(w)+4,abs(h)+4);
+   c.restore()
+ }
+ tri(p,q,a,x,y,width,height);
+ tri(b,a,q,x+width,y+height,-width,-height)
+}
+function wallNode(v,z,s,wx){
+ const d=z-wx.origin+wx.idx*183,kind=terrain[wx.key];
+ const tide=sin(.013*d+s*1.42+.84*cos(d*.006+2*s))+.32*cos(.03*d+2*s);
+ const lip=soft((tide+.36)*.88),varn=sin(.25*d+s*6)*.48+.31*cos(.128*d+4*s)+.21*cos(.473*d+s*3);
+ const y=-5.6+lip*((kind===2?40:wx.key==='polar'?23:32)+8*varn+5*sin(.058*d+s));
+ const x=s*(14.9+1.5*varn+4*(1+cos(.028*d+1.5*s))+16*(1-lip));
+ const incline=s*(.063+varn*.073);
+ // Use a fixed texture scale in metres. Vary the silhouette without bending strata.
+ return {x,y,z,foot:v.at(x,-5.25,z),top:v.at(x+incline*(y+5.25),y,z),uv:v.at(x+incline*(kind===2?55:47),kind===2?49.75:41.75,z)}
+}
+function crags(c,v,wx,bank,s){
+ const {x,y,z,foot:a,top:p}=bank,f=wallNode(v,z+8,s,wx),q=f.top,b=f.foot;
+ if(max(y,f.y)<-4.49||min(a[0],b[0],p[0],q[0])>v.w+4||max(a[0],b[0],p[0],q[0])<-4)return;
+ const d=z-v.p,k=terrain[wx.key],w=612,h=613;
+ const m=Math.round(z/8),lane=(m%12+12)%12;
+ const U=7+(k%2)*627+(lane<6?lane:12-lane)*w/6;
+ const V=7+floor(k/2)*627;
+ const fade=1-soft((d-74)/194);
+ const light=clamp((s*(f.x-x)*.044+.092*s)+.084,0,.38);
+ c.save();c.globalAlpha=fade;
+ if(y<-4.8||f.y<-4.8){
+  poly(c,[a,p,q,b],['#2c4535','#93bcd2','#b15e38','#281a22'][k])
+ }else{
+  let rim=[a,p];
+  if(max(p[1],q[1])>0){
+    const seed=rand=>sin(rand*77.362+s*129.2);
+    const size=min(p[2],q[2])*min(3.3,(y+4)*.39,(f.y+4)*.39);
+    for(let j=1;j<13;j++){
+     const u=j/13,cut=sin(PI*u),hash=seed(m+j*19.3);
+     const A=.67+.32*hash+.24*seed(m*.817+floor(j/3));
+     rim.push([p[0]+(q[0]-p[0])*u+(a[0]-p[0])*A*cut*.032,
+      p[1]+(q[1]-p[1])*u+size*A*cut])
+    }
+  }
+  rim.push(q,b);
+  c.beginPath();c.moveTo(a[0],a[1]);for(let j=1;j<rim.length;j++)c.lineTo(...rim[j].slice(0,2));c.closePath();c.clip();
+  facet(c,bank.uv,f.uv,a,b,this.im.ledges,U,V,lane<6?w/6:-w/6,h);
+  const hue=wx.key==='polar'?'#001533':k===2?'#2c1523':'#020e20';
+  c.globalAlpha*=min(.85,(wx.key==='polar'?.63:k===1?.14:.09)+light);
+  poly(c,[a,p,q,b],hue);
+  c.globalAlpha=fade*clamp(d/565,0,.45);
+  poly(c,[a,p,q,b],wx.key==='polar'?'#24516b':k===2?'#d29d80':k===3?'#633734':'#b5d3e5');
+  if(d<94&&max(a[1],b[1])<v.h*1.3){
+   c.globalAlpha=fade*.42;
+   line(c,a,b,1.13*a[2],k===3?'#fa5b16':'#dafbff')
+  }
+  if(v.sun&&v.sun[0]>=min(p[0],q[0])&&v.sun[0]<=max(p[0],q[0])&&v.sun[1]>min(p[1],q[1]))v.light*=1-.95*fade;
+ }
+ c.restore()
+}
+// Falling streams accelerate under gravity. The turbulent plume drifts downwind.
+function cascade(c,v,x,z,height,type,alpha){
+ const a=v.at(x,-4.5,z);
+ if(a[0]<-14*a[2]||a[0]>v.w+14*a[2])return;
+ const P=a[2],hot=type==='caldera',time=v.t,dir=x>0?-1:1;
+ c.save();c.translate(a[0],a[1]);c.rotate(v.bank);c.scale(dir*P,P);
+ c.globalAlpha=alpha*.54;
+ let col=hot?'#ff7108':'#e0fbff';
+ const g=c.createLinearGradient(0,-height,0,0);
+ g.addColorStop(0,col+'00');g.addColorStop(.09,col+'da');g.addColorStop(.7,col+'ff');g.addColorStop(1,col+'69');
+ c.fillStyle=g;c.beginPath();c.moveTo(-1.4,-height);c.quadraticCurveTo(.7,-height*.71,-1.6,0);
+ c.lineTo(5.2,0);c.quadraticCurveTo(4.5,-height*.77,1.4,-height);c.fill();
+ c.globalCompositeOperation=hot?'lighter':'screen';
+ for(let i=0;i<41;i++){
+   const u=(.627*i+time*(hot?.29:.59)*(1+.17*sin(i)))%1;
+   const X=.7+sin(i*433)*1.385+u*(1.65+1.19*cos(13*i));
+   const Y=-height*(1-u*u);
+   c.globalAlpha=alpha*(.38+.21*cos(i*7))*sin(PI*u);
+   line(c,[X,Y],[X+.19,min(0,Y+height*(.086+u*.31))],.49+.22*sin(i*.2),col)
+ }
+ for(let i=0;i<12;i++){
+  let a=(i*.459+time*.59)%1;
+  c.globalAlpha=alpha;
+  halo(c,1+8*a+2*cos(i),-.67-7*a+sin(i*9),3+6*a,hot?'#ffa576':'#dff8ff',.35*sin(a*PI),.76)
+ }
+ c.restore()
+}
+function shore(c,v,r,land,wx){
+ const {key,idx,origin}=wx,city=key==='harbour',polar=key==='polar',k=terrain[key];
+ if(k===undefined&&!city)return;
+ const start=floor((v.p-v.eye+1)/8);
+ for(let i=start+35;i>=start;i--){
+  const z=i*8,d=z-v.p;
+  if(d>269||d<-v.eye+1)continue;
+  for(let s of [-1,1]){
+   let node;
+   if(!city){
+    node=wallNode(v,z,s,wx);
+    crags.call(land,c,v,wx,node,s)
+   }
+   // Backlit edge details break up the ridgeline. Placement is fixed in course space.
+   const rand=rng(953021+Math.imul(i+1181,69069)+s*94247+idx*78876);
+   let a=rand(),b=rand(),u=rand(),v1=rand();
+   const visible=1-soft((d-95)/163);
+   if(city){
+    if(i%5===0&&a<.60){
+     const scale=45+b*25;
+     land.stamp(c,v,'harbour',u<.4?1:2,s*(scale*.52+17+12*v1),-4.62,z,scale,
+      {flip:s,opacity:visible,reflect:.68,squash:1+u*.66})
+    }
+    continue
+   }
+   if(node.y>8&&d<140&&d>0&&k===0&&i%4===0){
+    land.stamp(c,v,'banks',k,node.x+s*4.8,node.y-3.9,z,10+a*9,
+     {flip:-s,opacity:visible*soft((140-d)/50),squash:.59+.42*v1})
+   }
+   if(i%3===0&&a<.75){
+    const size=12+u*13+(k===2?6:0);
+    let dist=11.88+size*.5+(b*7)+(node.y<0?6:0);
+    const factor=k===3||k===2?.87:1.1;
+    land.stamp(c,v,'banks',k,s*dist,-4.63,z,size,{flip:-s,opacity:visible*(polar?.63:1),reflect:.56,squash:(.75+v1*.6)*factor});
+    if(k===3){
+     let bb=v.at(s*(dist-.1*size),1,z);
+     c.save();c.globalCompositeOperation='lighter';halo(c,bb[0],bb[1],bb[2]*10,'#ff5512',visible*(.31+.117*sin(i+v.t*5)),.77);c.restore()
+    }
+   }
+   if(k===0||k===3){
+    const h=z-origin+idx*183-397,which=Math.round(h/824);
+    if(abs(h-824*which)<=4&&s===(which%2?1:-1)){
+      const zz=origin-idx*183+397+824*which;
+      land.stamp(c,v,'banks',k,s*33,-4.7,zz+7,39,{flip:-s,opacity:visible,reflect:.5,squash:1.02});
+      cascade(c,v,s*16.2,zz,23,key,visible)
+    }
+   }
+  }
+ }
+}
+
 class Scenery{
  constructor(images){this.im=images}
  stamp(c,v,key,id,x,y,z,width,{opacity=1,flip=1,rotate=0,reflect=0,squash=1}={}){
@@ -99,6 +265,8 @@ class Scenery{
     this.stamp(c,v,surface,region,x,-4.7,z,size,{opacity:fade,flip:rand()>.48?1:-1,squash:city?1:.64+rand()*.61,reflect:.61});
    }
   }
+  v.wx=conditions(r);v.light=1;
+  shore(c,v,r,this,v.wx);
   let light=key==='islands'||key==='ice';
   if(light){
    c.save();c.globalCompositeOperation='lighter';
@@ -201,5 +369,5 @@ class Scenery{
  }
 }
 Rift.Scenery=Scenery;
-Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','causeway'])];
+Rift.art=[...new Set([21,...skies,...(Rift.Campaign?[22,23,24,...Rift.Campaign.chapters.map(c=>c[1].sky)]:[]),'islets','dock','floes','tarmac','barricade','phase','canopy','causeway','banks','ledges'])];
 })();

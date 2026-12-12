@@ -34,7 +34,22 @@ vec3 asphalt(float x,float z,float d){
  refl+=sight(mirrX/W-jx,mirrY/H+jy*.26);
  refl*=.33333;
  float shine=(.16+damp*.49)*(.65+.35*thin);
+ shine=shine*(1.0-.69*dry)+.11*storm*sat(1.7*damp-.23);
  vec3 outc=base*(1.0-shine*.7)*(.58+.42*seam)+refl*shine*1.32;
+ // Tree and cloud shadows cross the racing line in course coordinates.
+ float cloud=sin(z*.018+tm*.29+x*.04)+.38*cos(z*.036-x*.12);
+ float broken=sampleRoad(.063*x+.012*z,z*.031)-.237;
+ float shade=smoothstep(-.31,.82,cloud+broken*1.76);
+ outc*=1.0-(1.0-night)*(.065+shade*.34);
+ outc+=rgb(.13,.083,.023)*sunlit*(1.0-shade)*(.61+n);
+ if(cold>0.0){
+   float drift=smoothstep(6.82,8.5,e+.32*sin(z*.52)+.86*n+broken*2.56);
+   outc=mix(outc,rgb(.75,.868,.945)*(.97+.28*n)*lev,drift*.96);
+ }
+ if(dry>0.0){
+   float dust=smoothstep(4.45,8.4,e+2.4*n+sin(z*.24)*.72);
+   outc=mix(outc,rgb(.64,.362,.19)*gravel,dust*.47);
+ }
  float Z=z-p, skid=glow(.66*(e-8.28));
  vec3 side=rgb(rd,gn,bl);
  outc+=side*(.09+(.12+.21*night)*glow((fract((z-2.)/12.0)-.5)*7.0))*skid*(.84+damp);
@@ -51,7 +66,9 @@ vec3 asphalt(float x,float z,float d){
  float edgeL=glow((abs(cx)-2.36)*1.48);
  outc*=1.0-.55*glow(delta*.72)*wall;
  outc+=rgb(.014,.97,1.0)*(spread*.62+edgeL*.49)*haloL*(.44+1.08*damp);
- outc+=mix(rgb(.98,.04,.013),power,shift)*smoothstep(1.47,3.52,abs(cx))*(wall*haloL*(.46+damp*.61));
+ float goldLight=glow((x-extraX)*.66);
+ outc+=mix(rgb(.98,.04,.013),power,shift)*smoothstep(1.47,3.52,abs(cx))*(wall*haloL*(.46+damp*.61))*(1.0-goldLight);
+ outc+=rgb(1.0,.57,.02)*goldLight*haloL*(.94+damp);
  float track=glow((fract((z-12.0)*.03125)-.5)*32.0);
  outc+=side*skid*track*.15;
  float tunnel=glow((z-spanZ)*.087);
@@ -62,7 +79,9 @@ vec3 trace(float i,float j){
  float dx=i-ox,dy=j-oy;
  float x=dx*co+dy*si,y=dy*co-dx*si;
  float u=i/W,v=j/H;
- vec3 color=sight(u,v);
+ float ripple=.0;
+ if(heat>0.0&&abs(y)<H*.27)ripple=heat*.0046*sampleRoad(u*2.6-tm*.26,v*1.72+tm*.68)*sin(56.0*v+tm*6.0);
+ vec3 color=sight(u+ripple,v);
  float sx=x/f,sy=y/f;
  if(y>0.0){
   float d=elev/sy;
@@ -90,10 +109,31 @@ vec3 trace(float i,float j){
    color=mix(color,water*(1.0+offset*1.25)+rgb(.68,.84,.92)*seaFoam*(.205-.12*night),q);
   }
  }
+ // Beads on the lens refract the view. Keep the central flight line optically clear.
+ if(rain>.001&&(abs(u-.5)>.26||abs(v-.43)>.24)){
+   float size=min(W,H)*.081;
+   float X=(i-W*.5)/size,Y=(j-H*.43)/size;
+   float key=fract(floor(X)*.749+floor(Y)*.1328);
+   float rnd=fract(key*(73.69+key*17.11));
+   float life=fract(key*5.96+p*.0046*(1.0+rnd));
+   float e=fract(X)-(.46+.24*sin(key*332.6))-.022*X*sq(life);
+   float h=fract(Y)-(.45+.19*cos(key*24.21))+.12*sq(life);
+   float radius=.032+.104*sq(rnd);
+   float a=e/radius,b=(h-.024*sq(e))/(radius*(1.11+.9*sq(life)));
+   float len=sq(a)+sq(b);
+   if(len<1.0){
+     float fade=rain*smoothstep(.0,.13,life)*(1.0-smoothstep(.51,.8,life));
+     vec3 bead=sight(u+.036*a,v+.037*b-.036);
+     bead=bead*.77+rgb(.023,.044,.072);
+     bead+=rgb(.72,.82,.92)*glow((sq(a-.23)+sq(b-.56))*17.8);
+     bead+=rgb(.31,.33,.4)*glow((len-.81)*14.0)*sat(.8-b);
+     color=mix(color,bead,fade*(1.0-smoothstep(.9,1.0,len)));
+   }
+ }
  float lensV=1.0-.19*(sq(u-.5)+sq(v-.5));
  return color*lensV;
 }`;
-const labels='W H f ox oy co si p x0 aim elev eye tm pilot boost night cold rd gn bl gateZ gateX wall spanZ pathScale pathOffset'.split(' ');
+const labels='W H f ox oy co si p x0 aim elev eye tm pilot boost night cold rd gn bl gateZ gateX wall spanZ pathScale pathOffset extraX dry sunlit storm rain heat'.split(' ');
 const vert='attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
 const frag='precision highp float;uniform sampler2D viewMap,grainMap;uniform float '+labels.join(',')+';\n'+`
 vec3 rgb(float a,float b,float c){return vec3(a,b,c);}
@@ -132,7 +172,8 @@ class Water{
  }
  finish(v,r,atlas){
   const {w,h}=v,def=r.course||Rift.levels[r.sector],gt=r.list[r.i],color=parseInt(def.color.slice(1),16),city=def.theme==='harbour',burn=def.theme==='caldera';
-  let vals=[w,h,v.f,v.ox,v.oy,v.c,v.b,v.p,v.x0,v.aim,v.elev,v.eye,r.time,r.x,r.warp,city?1:burn?.72:def.theme==='polar'?.69:0,(def.theme==='ice'||def.theme==='polar')?1:0,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,gt?gt.z:1e6,gt?Rift.gateX(gt,r.z):0,gt&&!gt.open?1:0,v.closest??1e6,v.bend,v.shift];
+  let vals=[w,h,v.f,v.ox,v.oy,v.c,v.b,v.p,v.x0,v.aim,v.elev,v.eye,r.time,r.x,r.warp,city?1:burn?.72:def.theme==='polar'?.69:0,(def.theme==='ice'||def.theme==='polar')?1:0,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,gt?gt.z:1e6,gt?Rift.gateX(gt,r.z):0,gt&&!gt.open?1:0,v.closest??1e6,v.bend,v.shift,
+   gt?.gold??100,def.theme==='canyon'?1:0,(def.theme==='islands'||def.theme==='canyon')?v.light:0,city?1:0,v.s*(v.wx?.rain||0),burn?v.s:0];
   let g=this.gl;
   if(g){
    g.viewport(0,0,w,h);

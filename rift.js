@@ -48,7 +48,7 @@ class Race {
    this.seed=seed;this.difficulty=difficulty;this.ghost=ghost;this.practice=sector>0;
    this.list=gates(seed,difficulty);this.sector=sector;this.z=sector*distance;this.i=this.list.findIndex(e=>e.k===sector);
    this.x=0;this.target=0;this.vx=0;this.time=0;this.pts=0;this.hull=[5,4,3][difficulty];this.maxHull=this.hull;
-   this.combo=0;this.charge=0;this.warp=0;this.hit=0;this.slow=0;this.pulse=0;this.flash=0;this.port=0;this.rings=0;
+   this.golds=0;this.gleam=0;this.combo=0;this.charge=0;this.warp=0;this.hit=0;this.slow=0;this.pulse=0;this.flash=0;this.port=0;this.rings=0;
    this.best=0;this.won=false;this.over=false;this.events=[];this.record=[];this.ghostIndex=0;this.ghostX=0;this.ghostZ=0;
    this.velocity=0;this.flick=0;this.roll=0;this.nextTime=0;this.newSector=0;this.saved=this.z;this.bursts=[];this.near=0;
  }
@@ -80,7 +80,7 @@ class Race {
    const steering=this.splits?(boost?26:14+.19*Math.min(this.mission.i,18)):13;
    this.x+=(this.target-this.x)*(1-exp(-dt*steering));this.vx=mix(this.vx,(this.x-prev)/max(.002,dt),1-exp(-17*dt));
    this.roll=mix(this.roll,clamp(this.vx*.024,-.79,.79),1-exp(-10*dt));
-   for(let n of ['warp','hit','pulse','slow','flash','port','flick','newSector'])this[n]=max(0,this[n]-dt);
+   for(let n of ['warp','hit','pulse','slow','gleam','flash','port','flick','newSector'])this[n]=max(0,this[n]-dt);
    if(this.time>=this.nextTime){let Z=round(this.z);this.record.push(codec[round((this.x+7)*63/14)]+codec[clamp(Z-this.saved,0,63)]);this.saved=Z;this.nextTime+=tick}
    if(this.ghost){
      let path=this.ghost.path,idx=this.time/tick,j=floor(idx),a=path[j],b=path[j+1]||a;
@@ -89,14 +89,22 @@ class Race {
    let g=this.list[this.i];
    if(g&&this.z>=g.z){
      let x=gateX(g,g.z),offset=abs(this.x-x),near=offset<=g.rad-.18,center=offset<.83;
+     const bonusGate=g.gold!==undefined&&abs(this.x-g.gold)<=g.goldRad;
+     if(bonusGate){offset=abs(this.x-g.gold);near=true;center=offset<.83}
      let wall=!g.open&&(g.choice?abs(this.x-(x<=0?6:-6))>g.rad: true)&&!near;
      if(near){
        this.rings++;this.combo++;this.best=max(this.combo,this.best);
        let bonus=(center?200:100)*min(5,1+floor(this.combo/4))*(boost?2:1);
-       this.pts+=bonus;this.flash=.42;
-       if(!boost)this.charge=min(3,this.charge+1);
-       if(!center&&offset>g.rad-.74&&!boost){this.near++;this.slow=.156}
-       this.event('pass',center?'BULLSEYE':this.slow?'CLOSE CALL':'CLEAN',bonus,this.x/8);
+       this.flash=.42;
+       if(bonusGate){
+         this.charge=3;this.golds++;this.gleam=.42;bonus+=1000;
+         this.event('gold','GOLD · PHASE FULL',bonus,this.x/8)
+       }else{
+         if(!boost)this.charge=min(3,this.charge+1);
+         if(!center&&offset>g.rad-.74&&!boost){this.near++;this.slow=.156}
+         this.event('pass',center?'BULLSEYE':this.slow?'CLOSE CALL':'CLEAN',bonus,this.x/8)
+       }
+       this.pts+=bonus;
      }else if(wall){
        if(boost){this.pts+=350;this.pulse=.68;this.event('shatter','SHATTER',350)}
        else {this.hull--;this.hit=.61;this.slow=.216;this.combo=0;this.event('hit','HULL HIT');if(!this.hull)this.over=true}
@@ -136,7 +144,7 @@ class View {
    let a=this.p=r.z,s=this.s=calm?0:1;
    this.w=w;this.h=h;this.m=min(w,h);this.t=r.time;
    this.bend=r.mission?.bend??1;this.shift=r.mission?.shift??0;
-   this.first=!!r.pov&&!menu; this.x0=this.bend*center(a+this.shift)+r.x*(this.first?.965:menu?.84:w<h?.518:.43);this.y0=height(a);
+   this.first=!!r.pov&&!menu; this.x0=this.bend*center(a+this.shift)+r.x*(this.first?.965:menu?.84:.49);this.y0=height(a);
    this.aim=this.bend*slope(a+this.shift+15);this.tilt=0;
    this.bank=s*(-r.roll*.157+.177*(this.bend*slope(a+this.shift+68)-this.aim)+r.hit*.037*sin(this.t*69));
    this.c=cos(this.bank);this.b=sin(this.bank);

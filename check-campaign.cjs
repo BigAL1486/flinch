@@ -1,4 +1,4 @@
-// Node only, with no packages. Test the controls and actual gameplay at 20, 30 and 60 fps.
+// Node only, with no packages. Test game logic and controls at 20 through 120 fps.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 for(let k of ['levels','rift','campaign','scenery','studio'])require('./'+k);
 const {stages,make,lane,laneX,sameLevelGhost,stars,goal}=Rift.Campaign;
@@ -76,6 +76,19 @@ for(let [i,seed,z] of [[0,7301,1820],[10,7342,8620],[14,7353,11970],[17,7363,599
  assert.equal(r.z,z);assert.equal(r.won,true)
 }
 console.log('Original campaign invitations passed');
+{
+ const {pack,unpack,merge}=Rift.Campaign;
+ const incoming={medals:stages.map(s=>s.i<4?2:0),goldRuns:stages.map(s=>s.i<3?2:0),scores:stages.map(s=>s.i<4?23150:0),craft:1};
+ const next=unpack(pack(incoming));
+ assert.deepEqual(next,incoming);
+ const local=unpack('1.0.3030-100');
+ merge(local,next);
+ assert.equal(local.medals[0],3);assert.equal(local.medals[2],2);
+ assert.equal(local.goldRuns[0],2);assert.equal(local.scores[0],23150);
+ const fresh=unpack('1.0.000');merge(fresh,next);assert.deepEqual(fresh,next);
+ for(const token of ['1.3.000','1.0.010','1.0.000-100','1.0.301-301.bad','1.0.398','3.0.fff','1.0.20zzzzz','<script>'])assert.equal(unpack(token),undefined);
+ console.log('Portable save, merge, unlock and invalid input tests passed')
+}
 
 const benchmark=Rift.Campaign.challenge();
 if(benchmark){
@@ -94,4 +107,51 @@ if(benchmark){
  }
  assert(race.won&&race.pts>benchmark.score);
  console.log('Astra replay is beatable with normal lane controls and Phase',race.pts)
+}
+
+// Exercise every optional gold route with the steering sampled from a
+// 320px phone, a tablet and desktop. Until selected, the fork is optional.
+for(const fps of [20,24,30,60,120]){
+ let count=0;
+ for(const s of stages){
+  let reference;
+  for(const size of [320,844,1440]){
+   const r=make(s.i),reel=new Rift.Reel(r),forks=r.list.filter(g=>g.gold!==undefined);
+   const n=Math.ceil(120/fps);
+   let chosen=0,last=-1,stamp=0,earned=0;
+   assert(forks.length>=2);
+   for(const g of forks){
+    assert(Math.abs(g.gold-g.x)>g.goldRad+g.rad+g.amp);
+    assert(!g.choice&&!g.open&&g.goldRad<g.rad-.18)
+   }
+   while(!r.over){
+    let g=r.list[r.i];
+    if(g&&g.j!==last&&(last<0||r.time-stamp>=.27-1e-6)){
+      last=g.j;
+      const direction=Math.round((g.gold??g.x)/4.9);
+      chosen=lane(size*(1.5+direction)/3,0,size);
+      if(r.charge===3)r.activate()
+    }
+    r.target=laneX(chosen,g);
+    for(let i=0;i<n;i++){
+      const before=r.i;r.step(1/(fps*n));
+      if(before!==r.i)stamp=r.time;
+      for(const e of r.events.splice(0)){
+        if(e.type==='gold'){
+         assert(e.value>=1100&&r.charge===3&&r.gleam>0);
+         earned++
+        }
+      }
+    }
+    reel.capture(r)
+   }
+   assert.equal(earned,forks.length,'gold count at '+fps+' fps in '+s.name);
+   assert.equal(stars(r),3);assert.equal(r.rings,s.n);
+   assert.equal(reel.at(reel.end).golds,earned);
+   assert.equal(r.pts,reference??r.pts);
+   reference=r.pts;
+   if(size===320)count+=earned
+  }
+ }
+ console.log(fps+' fps: all '+count+' gold rings, equal scores at three sizes')
 }

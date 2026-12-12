@@ -3,8 +3,8 @@
 'use strict';
 const {min,max,floor,round}=Math;
 const fmt=n=>round(n).toLocaleString('en-US'),clock=t=>floor(t/60)+':'+String(floor(t)%60).padStart(2,'0');
-const continuous='time x z roll velocity warp slow hit flash port flick ghostX ghostZ'.split(' ');
-const record=[...continuous,...'combo i pts sector won rings charge near hull'.split(' ')];
+const continuous='time x z roll velocity warp slow hit flash gleam port flick ghostX ghostZ'.split(' ');
+const record=[...continuous,...'combo i pts sector won rings golds charge near hull'.split(' ')];
 function type(){
  if(!globalThis.MediaRecorder||!HTMLCanvasElement.prototype.captureStream||!MediaRecorder.isTypeSupported)return '';
  return ['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm'].find(s=>MediaRecorder.isTypeSupported(s))||''

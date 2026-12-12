@@ -29,7 +29,7 @@ const circ=(a,i,l)=>btn(a,'','icon',i,l),fmt=n=>Math.round(n).toLocaleString('en
 const keys=new Set(),touch=matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0;
 let pref={pov:false,sound:true,music:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,haptic:true,open:0,diff:0,races:0,best:[0,0,0],far:0,combo:0,clears:0,day:0,daily:0};
 try{let data=JSON.parse(localStorage.getItem('flinch.flight.1'));if(data?.best?.length===3)Object.assign(pref,data)}catch{}
-function save(){try{localStorage.setItem('flinch.flight.1',JSON.stringify(pref))}catch{}}
+function save(){try{localStorage.setItem('flinch.flight.1',JSON.stringify(pref));return true}catch{return false}}
 let race,phase='loading',demo,renderer,time=0,previous=0,menuTime=0,quality=1,badFrames=0,ghost=new URLSearchParams(location.search).has('pilot')?Rift.rival():parse(new URLSearchParams(location.search).get('race')),type='run',difficulty=pref.diff,
   intro=0,movement=0,headUntil=0,why='',flashTimer=0,practicing=0,toastTimer=0,best=false,startEmitted=false,waitResize=false,seq=0,audioSeed=0;
 const synth=new FlinchAudio(pref);
@@ -47,19 +47,39 @@ function engine(){
    if(i===3){n.buffer=synth.buf;n.loop=true}else{n.type=i?'triangle':'sawtooth';n.frequency.value=48*(i+1)}
    g.gain.value=0;n.connect(f);f.connect(g);g.connect(synth.out);n.start();motors.push({n,g,f});
  }
+ for(let i=0;i<2;i++){
+   const n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain(),p=a.createStereoPanner?.();
+   n.buffer=synth.buf;n.loop=true;f.type=i?'bandpass':'lowpass';f.Q.value=i?.65:.95;
+   g.gain.value=0;n.connect(f);f.connect(g);
+   if(p){g.connect(p);p.connect(synth.out)}else g.connect(synth.out);
+   n.start(0,i*1.38);motors.push({n,f,g,p})
+ }
 }
+// Bass, air and gain follow the same course-space weather as the renderer.
+const climate={islands:[290,2680,.69,.28],ice:[186,1420,.51,.18],harbour:[159,4220,.45,.21],
+ canyon:[241,855,.42,.16],caldera:[113,675,.94,.255],polar:[214,1820,.46,.18]};
 function scoreSound(r){
  let a=synth.a;if(!a||!pref.sound)return;
  let n=synth.tone.bind(synth),jet=r.warp>0,slow=r.slow>0;
- motors.forEach(({n,g,f},i)=>{
+ const wx=Rift.conditions(r),air=climate[wx.key]||climate.islands;
+ motors.forEach(({n,g,f,p},i)=>{
+   if(i>=4){
+    const swell=wx.intensity,thunder=wx.shock*(i===4?1.32:0);
+    const volume=air[i-2]*(.08+.92*swell)+thunder;
+    g.gain.setTargetAtTime(volume*clamp(r.velocity*.006,.32,1.31),a.currentTime,i===4?.22:.087);
+    f.frequency.setTargetAtTime(air[i-4]*(.56+.62*swell)*(jet?1.29:1),a.currentTime,.14);
+    if(p)p.pan.setTargetAtTime(clamp(wx.pan-r.x*.038,-.94,.94),a.currentTime,.103);
+    return
+   }
    let v=r.velocity*.004+.02*Math.abs(r.vx);
    if(i<3)n.frequency.setTargetAtTime((32+v*42)*(i===0?1:i===1?2.014:3.5)*(slow?.57:1),a.currentTime,.087);
    f.frequency.setTargetAtTime((i===3?820:340)*(.41+v)*(jet?2.1:1),a.currentTime,.08);
    g.gain.setTargetAtTime([.078,.115,.038,.14][i]*(jet?1.37:1),a.currentTime,.097)
  });
  let i=Math.floor(r.time*9.28);
+ if(synth.current.length>230)synth.current=synth.current.slice(-112);
  if(!pref.music||i===beat)return;
- beat=i;if(synth.current.length>230)synth.current=synth.current.slice(-112);
+ beat=i;
  let root=(r.course||Rift.levels[r.sector]).music*[1,1,.75,.89][Math.floor(i/16)%4];
  if(i%4===0||(i%16===14)){n(171,39,0,.24,.45);n(3100,388,.002,.035,.157,'wind')}
  if(i%8===4){n(2600,1310,.004,.164,.3,'wind');n(210,134,0,.133,.11,'triangle')}
@@ -72,7 +92,11 @@ function scoreSound(r){
 function soundEvent(e){
  let n=synth.tone.bind(synth);
  if(e.type==='split'){n(442,660,0,.22,.17,'sine');n(663,884,.095,.26,.15,'sine');return}
- if(e.type==='pass'){let v=[554,659,831,987,1109,1319][Math.min(5,race.combo-1)]||554;n(v,v,0,.28,.135);n(v*1.51,v*1.5,.057,.344,.089);n(1160,116,.003,.261,.42,'wind',.044,e.dir)}
+ if(e.type==='gold'){
+  [698,1047,1397,2093].forEach((f,i)=>n(f,f*1.004,.061*i,.48,.142-i*.016,'sine',.006,e.dir));
+  n(180,2950,0,.41,.42,'wind',.075,e.dir)
+ }
+ else if(e.type==='pass'){let v=[554,659,831,987,1109,1319][Math.min(5,race.combo-1)]||554;n(v,v,0,.28,.135);n(v*1.51,v*1.5,.057,.344,.089);n(1160,116,.003,.261,.42,'wind',.044,e.dir)}
  else if(e.type==='hit'){n(174,27,0,.63,.79);n(1740,80,0,.72,.97,'wind');for(let j=0;j<10;j++)n(4430+j*171,390,j*.017,.185,.144,'wind',.004,Math.sin(j)*.68)}
  else if(e.type==='portal'||e.type==='warp'){n(146,1790,0,.55,.22,'triangle',.275);n(180,44,.08,.75,.72);n(105,3950,0,.98,.65,'wind',.34,.85)}
  else if(e.type==='shatter')n(3490,92,0,.35,.72,'wind');
@@ -96,6 +120,9 @@ if(finalInvite){guest=astra||make(guestIndex).pacer;ghost=guest}
 if(ghost&&stages[guestIndex]&&!ghost.bot){guest=sameLevelGhost(stages[guestIndex],ghost);ghost=guest}
 const progress=stages.map((s,i)=>Math.max(0,Math.min(3,Math.trunc(+pref.medals?.[i])||0)));
 pref.medals=progress;
+pref.goldRuns=stages.map((s,i)=>Math.max(0,Math.floor(+pref.goldRuns?.[i])||0));
+const goldCount=r=>r.list.filter(g=>g.gold!==undefined).length;
+const goldMark=(won,total)=>'<div class="pickups '+(won===total?'all':'')+'">'+icon('power')+won+' / '+total+' gold rings</div>';
 pref.scores=stages.map((s,i)=>Number(pref.scores?.[i])||0);
 function unlocked(){
  let i=progress.indexOf(0);
@@ -106,7 +133,7 @@ function starTotal(){return progress.reduce((a,b)=>a+b,0)}
 if(!fleet[pref.craft]||fleet[pref.craft].at>unlocked())pref.craft=0;
 const starIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.2 7 1-5 5 1.1 7-6.1-3.4-6.1 3.4L7 14.2l-5-5 7-1Z"/></svg>';
 const starRow=n=>'<span aria-label="'+n+(n===1?' star':' stars')+'" class="medals">'+[1,2,3].map(x=>'<i class="'+(x<=n?'lit':'')+'">'+starIcon+'</i>').join('')+'</span>';
-const instructions=()=>phone()?'Tap or slide to the blue lane light.':'Move your mouse or use A and D.';
+const instructions=()=>phone()?'Tap or slide to a lit lane.':'Move your mouse or press 1, 2 or 3.';
 const shipImage=i=>(i?21+i:'wing')+'.webp';
 const featureName=r=>r.course?.name||worlds[r.sector];
 const courseDist=r=>r.z-(r.mission?.from||0);
@@ -114,7 +141,7 @@ const stepHint=s=>s.kind==='rival'?'Beat '+s.goal+' on points':s.kind==='phase'?
 function home(){
  stop();resetDemo();guest=null;ghost=null;
  if(!pref.motion){demo.craft=pref.craft;renderer.frame(demo,true,true)}
- if(location.search)try{history.replaceState(null,'',location.pathname)}catch{}
+ if(location.search||location.hash.startsWith('#save='))try{history.replaceState(null,'',location.pathname)}catch{}
  difficulty=pref.diff;
  let s=stages[current()];
  menuTime=.44;demo.craft=pref.craft;
@@ -146,7 +173,7 @@ function campaign(){
 function brief(i){
  let s=stages[i],locked=i>unlocked();
  let text=locked?'Clear level '+pad(i)+' to unlock this route. '+stepHint(s)+' for a bonus star.':'Finish for one star. '+stepHint(s)+' for two. Do both without hitting a wall for three.';
- sheet('brief',tag('Level '+pad(i+1)+' · '+s.course.name)+'<h2>'+s.name+'</h2><div class="banner" style="background-image:url('+s.course.sky+'.webp)"><img src="'+shipImage(pref.craft)+'" alt=""></div>'+starRow(progress[i])+'<p class="lead">'+text+'</p><div class="tiny">'+km(s.len)+' &nbsp; / &nbsp; '+s.n+' rings &nbsp; / &nbsp; '+s.life+' lives</div><div class="startSpeed">Starts at '+fmt(s.speed*3.6)+' km/h</div><div class="stack">'+(locked?act('go-'+current(),'Fly level '+pad(current()+1)):act('go-'+i,'Fly level '+pad(i+1)))+btn('campaign','All levels','flat','flag')+'</div>','campaign')
+ sheet('brief',tag('Level '+pad(i+1)+' · '+s.course.name)+'<h2>'+s.name+'</h2><div class="banner" style="background-image:url('+s.course.sky+'.webp)"><img src="'+shipImage(pref.craft)+'" alt=""></div>'+starRow(progress[i])+'<p class="lead">'+text+'</p><div class="tiny">'+km(s.len)+' &nbsp; / &nbsp; '+s.n+' rings &nbsp; / &nbsp; '+s.life+' lives</div><div class="startSpeed">Starts at '+fmt(s.speed*3.6)+' km/h</div>'+(locked?'':goldMark(pref.goldRuns[i],goldCount(make(i))))+'<div class="stack">'+(locked?act('go-'+current(),'Fly level '+pad(current()+1)):act('go-'+i,'Fly level '+pad(i+1)))+btn('campaign','All levels','flat','flag')+'</div>','campaign')
 }
 function hangar(){
  const slots=fleet.map(({name,at},i)=>{
@@ -166,6 +193,7 @@ function launch(i,invite=null){
 function finishMission(){
  const r=race,s=r.mission,p=unlocked();
  if(s.i<=p&&type!=='invitation'){
+   if(r.won)pref.goldRuns[s.i]=Math.max(pref.goldRuns[s.i],r.golds);
    progress[s.i]=Math.max(progress[s.i],stars(r));
    stageBest=r.pts>pref.scores[s.i];
    pref.scores[s.i]=Math.max(pref.scores[s.i],r.pts);
@@ -188,7 +216,7 @@ function missionResults(){
  let next=r.won&&s.i+1<stages.length&&s.i+1<=unlocked()&&!invited;
  let action=next?act('go-'+(s.i+1),'Next · Level '+pad(s.i+2)):r.won&&last&&!invited?act('campaign','All levels','flag'):act('again',invited?'Race again':'Retry level','retry');
  const links='<div class="row endlinks">'+btn('film','Replay','flat','play')+(next||r.won&&last&&!invited?btn('again','Retry','flat','retry'):'')+btn('campaign',invited?'Campaign':'Levels')+btn('home','Home')+'</div>';
- let body=tag('Level '+pad(s.i+1)+' · '+s.course.name)+'<h2>'+headline+'</h2><div class="award">'+starRow(n)+'</div><div class="grid">'+stat('Score',fmt(r.pts))+stat('Rings',r.rings+' / '+s.n)+stat(s.kind==='phase'?'Phase':'Streak',s.kind==='phase'?r.phaseUses:r.best)+'</div><div class="resultnote">'+note+'</div><div class="stack">'+action+(recordRace?act('challenge','Race Astra · '+fmt(benchmark.score),'power','secondary'):'')+act('share','Share my ghost','share','secondary')+links+'</div>';
+ let body=tag('Level '+pad(s.i+1)+' · '+s.course.name)+'<h2>'+headline+'</h2><div class="award">'+starRow(n)+'</div><div class="grid">'+stat('Score',fmt(r.pts))+stat('Rings',r.rings+' / '+s.n)+stat(s.kind==='phase'?'Phase':'Streak',s.kind==='phase'?r.phaseUses:r.best)+'</div>'+(goldCount(r)?goldMark(r.golds,goldCount(r)):'')+'<div class="resultnote">'+note+'</div><div class="stack">'+action+(recordRace?act('challenge','Race Astra · '+fmt(benchmark.score),'power','secondary'):'')+act('share','Share my ghost','share','secondary')+links+'</div>';
  sheet('result',body)
 }
 
@@ -197,6 +225,7 @@ function help(){
   ['wheel',instructions()+(phone()?' The filled button shows your lane.':' You can also use the arrow keys.')],
   ['flag','Finish to unlock the next level. Meet its bonus goal for two stars. Do both without damage for three.'], 
   ['ring','Aim the center of the ship through the cyan rings. A string of clean passes multiplies your score.'],
+  ['power','When two lanes light up, choose either ring. The smaller gold ring adds 1,000 points and fully charges Phase.'],
   ['close','Red walls cost one life. A close shave slows time. Cross a world portal to repair one life.'],
   ['power','Three rings charge Phase. Tap the glowing button or press Space to blast through walls and score double.'],
   ['records','Beat rival pilots on points. A streak of clean passes is worth more than raw speed.'],
@@ -204,13 +233,32 @@ function help(){
   ['share','Replay any run and save a photo. Send your ghost link so friends can race you.']
  ].map(([i,t])=>'<div class="how">'+icon(i)+'<span>'+t+'</span></div>').join('')+act('go-'+current(),'Fly level '+pad(current()+1))+'</div>')
 }
+const incoming=location.hash.startsWith('#save=')?Rift.Campaign.unpack(location.hash.slice(6)):null;
+function transfer(){
+ const link=location.origin+location.pathname+'#save='+Rift.Campaign.pack(pref);
+ sheet('transfer',tag('Switch devices')+'<h2>Take your progress</h2><p class="lead">Open this link on your other device to bring your levels, stars, ships and best campaign scores with you. Create a new link after your next run.</p><input aria-label="Progress link" id="link" readonly value="'+link+'"><div class="stack">'+act('copySave','Copy progress link','copy')+(navigator.share?act('shareSave','Share to another device','share','secondary'):'')+btn('settings','Back to settings')+'</div>','settings')
+}
+function receive(){
+ const stars=incoming.medals.reduce((a,b)=>a+b,0);
+ const gold=incoming.goldRuns.reduce((a,b)=>a+b,0);
+ sheet('receive',tag('Switch devices')+'<h2>Bring your progress here?</h2><div class="grid">'+stat('Levels clear',incoming.medals.filter(Boolean).length)+stat('Stars',stars)+stat('Gold rings',gold)+'</div><p class="lead">You’ll keep your best results from both devices. Your current settings stay the same.</p><div class="stack">'+act('mergeSave','Keep the best of both','flag')+btn('home','Cancel')+'</div>')
+}
+function mergeSave(){
+ if(!incoming||phase!=='receive')return;
+ Rift.Campaign.merge(pref,incoming);
+ stages.forEach(s=>{if(pref.medals[s.i])pref.open=Math.max(pref.open,s.k)});
+ const kept=save();
+ home();notice(kept?'Progress added':'Progress added for this session only')
+}
 function settings(){
  let switches=[['sound','Sound'],['music','Music'],['pov','Cockpit view'],['motion','Camera effects']];if(navigator.vibrate)switches.push(['haptic','Vibration']);
- sheet('settings',tag('Flight deck')+'<h1>Settings</h1><div class="stack">'+switches.map(([k,t])=>'<button class="toggle" aria-pressed="'+pref[k]+'" data-do="opt-'+k+'"><span>'+t+'</span><b class="'+(pref[k]?'aqua':'pale')+'">'+(pref[k]?'On':'Off')+'</b></button>').join('')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'Exit full screen':'Full screen','toggle','full'):'')+act('home','Done','')+'<a class="flat" href="classic.html">Play the original tap game</a></div>')
+ sheet('settings',tag('Flight deck')+'<h1>Settings</h1><div class="stack">'+switches.map(([k,t])=>'<button class="toggle" aria-pressed="'+pref[k]+'" data-do="opt-'+k+'"><span>'+t+'</span><b class="'+(pref[k]?'aqua':'pale')+'">'+(pref[k]?'On':'Off')+'</b></button>').join('')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'Exit full screen':'Full screen','toggle','full'):'')+btn('transfer','Move progress','toggle','share')+act('home','Done','')+'<a class="flat" href="classic.html">Play the original tap game</a></div>')
 }
 function stat(a,b){return '<div><div class="tiny">'+a+'</div><div class="number">'+b+'</div></div>'}
 function records(){
- sheet('records',tag('Local flight log')+'<h1>Records</h1><div class="grid">'+stat('Farthest',km(pref.far))+stat('Streak',pref.combo)+stat('Finishes',pref.clears)+'</div>'+modes.map((m,i)=>'<div class="toggle"><span>'+m+'</span><b class="aqua">'+fmt(pref.best[i])+' PTS</b></div>').join('')+'<p class="lead">'+pref.races+' runs saved on this device.</p>'+act('run','Race now'))
+ const collected=pref.goldRuns.reduce((a,b)=>a+b,0);
+ const total=stages.reduce((n,s)=>n+goldCount(make(s.i)),0);
+ sheet('records',tag('Local flight log')+'<h1>Records</h1>'+goldMark(collected,total)+'<div class="grid">'+stat('Farthest',km(pref.far))+stat('Streak',pref.combo)+stat('Finishes',pref.clears)+'</div>'+modes.map((m,i)=>'<div class="toggle"><span>'+m+'</span><b class="aqua">'+fmt(pref.best[i])+' PTS</b></div>').join('')+'<p class="lead">'+pref.races+' runs saved on this device.</p>'+act('run','Race now'))
 }
 function sectors(){
  const locked=i=>i>pref.open;
@@ -239,7 +287,7 @@ function start(which,sector=0,replay=false){
 }
 function prepare(resume){
  let r=race;
- if(!resume)chosen=phone()?0:null;
+ if(!resume)chosen=0;
  let controls='<div class="lanePad" id="lanePad" aria-label="Steering">'+[-1,0,1].map(n=>'<button type="button" data-lane="'+n+'" aria-label="'+['Left','Center','Right'][n+1]+' lane"><svg viewBox="0 0 24 24" aria-hidden="true">'+(n===0?'<path d="M5 15 12 8 19 15"/><path d="M12 9v12"/>':n===-1?'<path d="M14 5 7 12 14 19M7 12h15"/>':'<path d="m10 5 7 7-7 7M17 12H2"/>')+'</svg><small>'+['Left','Center','Right'][n+1]+'</small></button>').join('')+'</div>';
  view('fly','<div class="full cockpit" id="air" aria-label="Flight controls"><div class="chrome"><div><span class="label" id="level"></span><span class="display sectorName" id="sector"></span><div class="hull" id="hull"></div></div><div class="rightScore"><div><div class="label">Score</div><div id="score" class="number">0</div></div>'+circ('camera','camera','Switch camera')+circ('pause','pause','Pause')+'</div></div><div class="track"><div class="trackbar"><i id="progress"></i>'+(r.splits?r.splits.map(z=>'<b style="left:'+100*(z-r.mission.from)/r.mission.len+'%"></b>').join(''):r.mission?'':splits)+'</div><div class="label"><span id="km"></span><span id="target"></span></div></div><div class="stamp" id="stamp"></div><div id="cue"></div><div class="instruments">'+controls+'<div class="speed"><div class="tiny" id="streak"></div><span class="number" id="speed"></span><span class="label">km/h</span></div><button class="power" data-do="phase" id="power"><span class="label" id="charge"></span><span class="cells" id="cells"></span></button></div></div>');
  intro=resume?.65:r.mission?1.57:1.26;movement=0;headUntil=0;why='';startEmitted=false;previous=performance.now();
@@ -255,11 +303,16 @@ function paintHUD(){
   set('target',s.kind==='rival'?s.goal+' '+fmt(r.pacer.score):(s.kind==='rings'?'Rings':s.kind==='chain'?'Streak':'Phase')+' '+val+' / '+need);
  }else set('target',r.ghost?(type==='invitation'&&finalInvite?r.ghost.label+' ':r.ghost.bot?'BOT ':'RIVAL ')+fmt(r.ghost.score):km(finish).toUpperCase());
  const padEl=$('lanePad'),g=r.list[r.i],active=chosen??Math.round(r.target/4.9),dir=g?Math.round(g.x/4.9):99;
- if(padEl.dataset.last!==active+':'+dir){
-    padEl.dataset.last=active+':'+dir;
+ const alt=g?.gold===undefined?99:Math.round(g.gold/4.9),state=active+':'+dir+':'+alt;
+ if(padEl.dataset.last!==state){
+    padEl.dataset.last=state;
     for(let b of padEl.children){
       b.setAttribute('aria-pressed',String(+b.dataset.lane===active));
-      b.classList.toggle('next',+b.dataset.lane===dir)
+      b.classList.toggle('next',+b.dataset.lane===dir);
+      const gold=+b.dataset.lane===alt;
+      b.classList.toggle('gold',gold);
+      b.querySelector('small').textContent=gold?'Gold': ['Left','Center','Right'][+b.dataset.lane+1];
+      b.setAttribute('aria-description',gold?'Gold · 1,000 extra points and full Phase':+b.dataset.lane===dir?'Blue ring':'')
     }
  }
  $('progress').style.transform='scaleX('+courseDist(r)/(s?.len||finish)+')';
@@ -282,12 +335,16 @@ function paintHUD(){
    const mark=r.splits.findIndex(z=>r.z>=z&&r.z-z<r.velocity*.95);
    if(mark>=0)hint=mark?'Final sprint':'Sector 2 of 3';
  }
+ const fork=alt!==99&&intro<=0;
+ if(fork)hint='Gold +1,000 · Full Phase';
+ $('cue').classList.toggle('fork',fork);
  set('cue',intro>0?'':hint)
 }
 function message(e){
  if(e.type==='split'){soundEvent(e);return}
- let color=e.type==='hit'?'#ff704f':e.type==='warp'?'#e3a1ff':'#81fff8';
- why='<span style="color:'+color+'">'+(e.type==='pass'?'+'+fmt(e.value):e.msg)+'</span>'+(e.type==='pass'?'<small>'+e.msg+'</small>':'');
+ const score=e.type==='pass'||e.type==='gold';
+ let color=e.type==='gold'?'#ffda62':e.type==='hit'?'#ff704f':e.type==='warp'?'#e3a1ff':'#81fff8';
+ why='<span style="color:'+color+'">'+(score?'+'+fmt(e.value):e.msg)+'</span>'+(score?'<small>'+e.msg+'</small>':'');
  headUntil=race.time+(e.type==='hit'?.51:.36);soundEvent(e)
 }
 function pause(){
@@ -331,12 +388,12 @@ function cinema(){
  view('theater','');
  film.open(hud,renderer,results,notice,!pref.motion)
 }
-async function copy(native){
+async function copy(native,progressLink=false){
  let input=$('link'),url=input.value;
- try{if(native)await navigator.share({title:'FLINCH',text:'I made it '+km(courseDist(race))+' in FLINCH and scored '+fmt(race.pts)+'. Race my ghost!',url});else{await navigator.clipboard.writeText(url);notice('Race link copied')}}catch(e){if(e.name==='AbortError')return;input.focus();input.select();try{if(document.execCommand('copy'))return notice('Race link copied')}catch{}notice('Select the link to copy it')}
+ try{if(native)await navigator.share(progressLink?{title:'FLINCH · My progress',url:input.value}:{title:'FLINCH',text:'I made it '+km(courseDist(race))+' in FLINCH and scored '+fmt(race.pts)+'. Race my ghost!',url});else{await navigator.clipboard.writeText(url);notice(progressLink?'Progress link copied':'Race link copied')}}catch(e){if(e.name==='AbortError')return;input.focus();input.select();try{if(document.execCommand('copy'))return notice('Race link copied')}catch{}notice('Select the link to copy it')}
 }
-const actions={campaign,challenge(){location.assign('?astra')},quick,hangar,camera:toggleCamera,film:cinema,bot(){guest=null;ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>guest?launch(guestIndex,guest):start('ghost'),again:()=>race.mission?launch(race.mission.i,type==='invitation'?guest:null):start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
- phase(){if(!race.activate()&&race.warp<=0)notice('Collect three blue rings to charge Phase')},
+const actions={campaign,transfer,mergeSave,copySave:()=>copy(false,true),shareSave:()=>copy(true,true),challenge(){location.assign('?astra')},quick,hangar,camera:toggleCamera,film:cinema,bot(){guest=null;ghost=Rift.rival();duel()},home,settings,help,records,sectors,daily,pause,share,results,resume:()=>prepare(true),run:()=>start('run'),dailyGo:()=>start('daily'),ghost:()=>guest?launch(guestIndex,guest):start('ghost'),again:()=>race.mission?launch(race.mission.i,type==='invitation'?guest:null):start(type,practicing,true),native:()=>copy(true),copy:()=>copy(false),
+ phase(){if(!race.activate()&&race.warp<=0)notice('Charge Phase with 3 blue rings or 1 gold')},
  sound(){pref.sound=!pref.sound;save();home();if(pref.sound)synth.click()},
  async full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();settings()}catch{notice('Full screen isn’t available here')}},
  reload(){location.reload()}
@@ -355,7 +412,7 @@ hud.addEventListener('click',e=>{
  else actions[a]?.();
 });
 let steering=null,chosen=null,shut=false,missing=false,wasHidden=false;
-const instructionLine=()=>phone()?'Tap left, center or right':'Mouse or A / D to steer';
+const instructionLine=()=>phone()?'Tap left, center or right':'Mouse or 1 / 2 / 3 to steer';
 function chooseLane(n){
  if(!race||phase!=='fly')return;
  chosen=n;
@@ -370,7 +427,6 @@ function laneDown(e){
  let b=e.target.closest('button');
  if(b&&!b.hasAttribute('data-lane')||steering)return;
  const bar=e.target.closest('.lanePad');
- if(!bar&&e.pointerType==='mouse'&&!phone()){aim(e);return}
  // The entire racing surface, including the cockpit, can be used one-handed.
  const rect=bar?bar.getBoundingClientRect():{left:0,width:innerWidth};
  steering={id:e.pointerId,left:rect.left,w:rect.width};
@@ -389,9 +445,9 @@ function aim(e){
    if(e.cancelable)e.preventDefault();
    return
  }
- if(e.pointerType!=='mouse'||phone()||e.target.closest('button'))return;
- chosen=null;race.target=clamp((e.clientX-innerWidth/2)*17/Math.min(innerWidth,innerHeight*1.08),-7,7);
- movement=race.time
+ if(e.pointerType!=='mouse'||e.target.closest('button')||e.clientY>innerHeight*.86||e.clientY<innerHeight*.11)return;
+ const n=lane(e.clientX,0,innerWidth);
+ if(n!==chosen&&Math.abs(e.clientX/innerWidth-(1.5+chosen)/3)>.184)chooseLane(n)
 }
 hud.addEventListener('pointerdown',laneDown,{passive:false});
 hud.addEventListener('pointermove',aim,{passive:false});
@@ -410,11 +466,12 @@ document.addEventListener('keydown',e=>{
    else if(k==='Space'){e.preventDefault();if(!film.recording)film.play(!film.playing)}
    return
  }
- if(k==='Escape'||k==='KeyP'){if(phase==='duel')home();else if(phase==='fly')pause();else if(phase==='pause')prepare(true);else if(phase==='campaign')home();else hud.querySelector('.exit button')?.click();return}
+ if(k==='Escape'||k==='KeyP'){if(phase==='duel'||phase==='receive')home();else if(phase==='fly')pause();else if(phase==='pause')prepare(true);else if(phase==='campaign')home();else hud.querySelector('.exit button')?.click();return}
  if(phase==='fly'){
    if(k==='Space'||k==='ArrowUp'||k==='KeyW'){e.preventDefault();actions.phase();return}
+   if(/^Digit[123]$/.test(k)){e.preventDefault();chooseLane(Number(k.slice(-1))-2);return}
    let direction=['KeyA','ArrowLeft'].includes(k)?-1:['KeyD','ArrowRight'].includes(k)?1:0;
-   if(direction){e.preventDefault();keys.add(k);chosen=null;race.target=clamp(Math.round(race.target/4.9)+direction,-1,1)*4.9;movement=race.time}
+   if(direction){e.preventDefault();keys.add(k);chooseLane(clamp(Math.round(race.target/4.9)+direction,-1,1))}
  }else if((k==='Space'||k==='Enter')&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A'){e.preventDefault();hud.querySelector('.action')?.click()}
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
@@ -435,8 +492,8 @@ document.addEventListener('visibilitychange',()=>document.hidden?freeze():thaw()
 function resize(){
  if($('steerText'))$('steerText').textContent=instructions();
  if(!renderer)return;let w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),m=w*h;
- let a=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?(phone()?872000:1980000)*quality:647000)/m));
- let b=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?(phone()?1280000:2170000)*quality:890000)/m));
+ let a=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?1980000*quality:647000)/m));
+ let b=Math.min(2,devicePixelRatio||1,Math.sqrt((renderer.lens.gl?2170000*quality:890000)/m));
  for(let [canvas,scale] of [[bg,a],[fx,b]]){
    if(canvas.width!==Math.round(w*scale))canvas.width=Math.round(w*scale);
    if(canvas.height!==Math.round(h*scale))canvas.height=Math.round(h*scale);
@@ -454,12 +511,15 @@ function tick(t){
  if(phase!=='fly'&&phase!=='landing'&&!waitResize&&((phase!=='home'&&phase!=='duel')||gap<36||!pref.motion))return;
  let dt=clamp(gap/1000,0,.079);previous=t;waitResize=false;
  if(phase==='fly'){
-  if(gap>30&&gap<130&&badFrames<35&&++badFrames===35){quality=.62;resize()}
+  // Give every device the same scene. Adapt pixel density only under sustained load.
+  badFrames=clamp(badFrames+(gap>30&&gap<150?1:gap<22?-.52:0),-80,25);
+  if(quality>.48&&badFrames>=25){quality=+(quality-.18).toFixed(2);badFrames=0;resize()}
+  else if(quality<1&&badFrames<=-80){quality=+(quality+.18).toFixed(2);badFrames=0;resize()}
   if(intro>0)intro=Math.max(0,intro-dt);
   else{
    if(!startEmitted){startEmitted=true;synth.tone(139,43,0,.41,.53);synth.tone(600,2900,0,.7,.43,'wind',.41)}
    let left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD');
-   if((left||right)&&race.time-movement>.32)race.target=(right?4.9:0)-(left?4.9:0);
+   if((left||right)&&race.time-movement>.32)chosen=Number(right)-Number(left);
    if(chosen!==null)race.target=laneX(chosen,race.list[race.i]);
    let n=Math.ceil(dt*120);
    for(let i=0;i<n;i++)race.step(dt/n);
@@ -499,7 +559,7 @@ async function load(){
  $('load').max=Rift.art.length;await Promise.all(Rift.art.map(fetchArt));
  renderer=new Velocity(bg,fx,images);resize();resetDemo();menuTime=1;previous=performance.now();
  renderer.frame(demo,true,!pref.motion);
- if(ghost)duel();else if(query.has('routes'))sectors();else if(query.has('campaign'))campaign();else if(query.has('quick'))quick();else if(query.has('hangar'))hangar();else if(stages[guestIndex])brief(guestIndex);else home();requestAnimationFrame(tick)
+ if(incoming)receive();else if(ghost)duel();else if(query.has('routes'))sectors();else if(query.has('campaign'))campaign();else if(query.has('quick'))quick();else if(query.has('hangar'))hangar();else if(stages[guestIndex])brief(guestIndex);else home();requestAnimationFrame(tick)
 }
 load().catch(err=>{console.error(err);sheet('error',tag('Launch interrupted')+'<h2>Couldn’t load the course</h2><p class="lead">Check your connection and try again.</p>'+act('reload','Try again','retry'),'')});
 })();

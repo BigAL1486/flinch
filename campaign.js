@@ -77,6 +77,27 @@ function shortCourse(s){
 
 // Place gates in time, accounting for acceleration. Each course builds from
 // long, legible turns into a quicker middle and a compressed final sector.
+const errorsByRank=[[.24,.51,.78],[.26,.55,.82],[.3,.68],[.35,.76],[.51],[.35]];
+function rivalErrors(s){return errorsByRank[Math.min(5,s.chapter)].map(f=>Math.round(s.n*f))}
+// Pick forks after laying out the full course. Keep both rings far apart,
+// protect the timing lines and leave old ghosts and the blue route intact.
+function forks(r,cuts){
+ const s=r.mission,total=Math.max(2,Math.round(s.n/10)),skip=s.kind==='rival'?rivalErrors(s):[];
+ let last=-1;
+ for(let i=0;i<total;i++){
+  const mark=(i+.74)*s.n/(total+.42);
+  let best=Infinity,gate;
+  for(const g of r.list){
+   if(!g.x||g.open||g.j<4||g.j>r.list.length-2||g.j<last+4||skip.includes(g.j)||cuts.includes(g.j))continue;
+   const repeat=(r.list[g.j-1].x===-g.x||r.list[g.j+1].x===-g.x);
+   const cost=Math.abs(mark-g.j)+(repeat?1.75:0)+(r.list[last]?.gold===-g.x?2.8:0);
+   if(cost<best){gate=g;best=cost}
+  }
+  if(gate){
+   gate.choice=false;gate.gold=-gate.x;gate.goldRad=1.94-.025*Math.min(17,s.i);last=gate.j
+  }
+ }
+}
 function setup(s){
  if(s.original)return shortCourse(s);
  const r=new Race(s.seed,0,null,s.k),rand=rng(s.seed),p=Math.min(1,s.i/17);
@@ -120,6 +141,7 @@ function setup(s){
    r.list.push({k:s.k,j,z,x:x*4.9,open,choice,amp,phase:rand()*Math.PI*2,rad:2.87-.036*Math.min(18,s.i)});
    consecutive=Math.abs(x-prev)===2?consecutive+1:0;prev=x
  }
+ forks(r,cuts);
  return r
 }
 const rivals=new Map();
@@ -133,7 +155,7 @@ function sameLevelGhost(s,g){
 function rival(s){
  if(rivals.has(s.i))return rivals.get(s.i);
  const r=setup(s),rand=rng(s.seed+6101),rank=Math.min(5,s.chapter);
- const errors=[[.24,.51,.78],[.26,.55,.82],[.3,.68],[.35,.76],[.51],[.35]][rank].map(f=>Math.round(s.n*f));
+ const errors=rivalErrors(s);
  let i=-1,spent=0;
  while(!r.over){
    const g=r.list[r.i];
@@ -177,5 +199,37 @@ function challenge(){
  if(!record)return;
  return {...record,label:'Astra',bot:true,stage:stage.i}
 }
-Rift.Campaign={challenge,chapters,stages,make,goal,stars,fleet,sameLevelGhost,lane,laneX};
+// Portable campaign snapshots. A URL fragment stays in the browser. Import
+// requires confirmation and always takes the better record for each level.
+function pack(progress){
+ const rows=stages.map((s,i)=>[progress.medals[i],progress.goldRuns[i],progress.scores[i].toString(36)].join(''));
+ return '1.'+progress.craft+'.'+rows.join('-')
+}
+function unpack(token){
+ if(typeof token!=='string'||token.length>8*stages.length+4)return;
+ const [v,c,data,extra]=token.split('.');
+ if(v!=='1'||!data||extra!==undefined||!/^\d$/.test(c)||!fleet[+c])return;
+ const rows=data.split('-');
+ if(rows.length>stages.length)return;
+ const out={medals:[],goldRuns:[],scores:[],craft:+c};
+ let locked=false,done=0;
+ for(const s of stages){
+   const row=rows[s.i]??'000';
+   if(!/^[0-3][0-9][0-9a-z]{1,5}$/.test(row))return;
+   const n=+row[0],gold=+row[1],points=parseInt(row.slice(2),36);
+   if(locked&&(n||gold||points)||!n&&gold||points>Math.max(200000,s.n*3200)||gold&&gold>setup(s).list.filter(g=>g.gold!==undefined).length)return;
+   out.medals.push(n);out.goldRuns.push(gold);out.scores.push(points);
+   if(n)done++;else locked=true
+ }
+ if(fleet[out.craft].at>done)return;
+ return out
+}
+function merge(local,incoming){
+ const empty=!local.medals.some(Boolean);
+ for(const key of ['medals','goldRuns','scores'])for(const s of stages){
+  local[key][s.i]=Math.max(incoming[key][s.i],local[key][s.i])
+ }
+ if(empty)local.craft=incoming.craft
+}
+Rift.Campaign={pack,unpack,merge,challenge,chapters,stages,make,goal,stars,fleet,sameLevelGhost,lane,laneX};
 })();

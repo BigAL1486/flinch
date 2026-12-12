@@ -8,9 +8,17 @@ The Astra shortcut replays a 62,050-point run recorded through the on-screen con
 
 ## Racing progression
 
-The 18 routes cover 79.11 km. The first gives you five lives for 18 rings over 2.86 km. The last gives you three lives for 50 rings over 6.13 km. Timing gates mark sector two and the final sprint. A blue light marks the next lane on the mobile controls. Fly through three rings to charge Phase, then activate it before the tightest switches or to double your points. The six chapter rivals each fly a recorded run under the same rules as the player.
+The 18 routes cover 79.11 km. The first gives you five lives for 18 rings over 2.86 km. The last gives you three lives for 50 rings over 6.13 km. Timing gates mark sector two and the final sprint. On every device, the blue lane light points to the next ring. Tap or slide on a lane, move the mouse, use the arrow keys or press 1, 2 or 3. Fly through three rings to charge Phase, then activate it before the tightest switches or to double your points. The six chapter rivals each fly a recorded run under the same rules as the player.
 
 The first release of the campaign used shorter routes. Its saved ghost links still launch their original layouts. Leave the shortRoutes table and original seeds unchanged. The campaign keeps earned stars and unlocked ships in the same browser.
+
+## Outside on the course
+
+Each of the six environments has its own terrain and weather. [scenery.js](scenery.js) projects textured cliff faces and calculates waterfall spray, storm and wind intensity from the route position. [water.js](water.js) shades the road, water and lens. [velocity.js](velocity.js) renders the airborne particles and rings. [flight.js](flight.js) uses those same conditions for position and timing in the stereo mix. Mobile and desktop share these effects, the course geometry and the scoring rules. Sustained slow frames reduce the pixel budget. Camera effects in Settings turn the more intense motion and lens effects on or off.
+
+The 18 levels offer 59 optional gold rings. Each fork has a blue route and a narrower gold ring on the opposite side. Both count toward the ring goal and protect your streak. Gold adds a flat 1,000 points on top of your ring score and immediately refills Phase. When you finish a course, the game keeps the highest number of gold rings collected in a single finish. Open Records to see the total. The course builder adds forks to new levels automatically.
+
+Use **Settings → Move progress** to copy a campaign snapshot between devices. Open the link on another device and confirm to combine the best results from both. The link includes campaign medals, gold counts, high scores and ship selection. Quick Race records and device preferences stay local. Create a new link after further play. Ghost links are separate and do not import campaign progress.
 
 ## Add a campaign level
 
